@@ -1,32 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { registerStudent, submitApplication } from './helpers';
 
 test.describe('security boundaries', () => {
-    test('another student gets 404 for an application URL', async ({
-        browser,
+    for (const path of ['/apply/terms', '/register', '/dashboard']) {
+        test(`${path} no longer exists`, async ({ page }) => {
+            const response = await page.goto(path);
+
+            expect(response?.status()).toBe(404);
+        });
+    }
+
+    test('the data entry page is not cacheable and carries a strict CSP', async ({
         page,
     }) => {
-        test.setTimeout(120_000);
-
-        await submitApplication(page);
-        const url = page.url();
-
-        const other = await (await browser.newContext()).newPage();
-        await registerStudent(other);
-
-        const response = await other.goto(url);
-        expect(response?.status()).toBe(404);
-    });
-
-    test('guests are sent to the terms page', async ({ page }) => {
-        await page.goto('/dashboard');
-        await expect(page).toHaveURL(/\/apply\/terms/);
-    });
-
-    test('private pages are not cacheable and carry a strict CSP', async ({
-        page,
-    }) => {
-        await registerStudent(page);
         const response = await page.goto('/apply/specialization');
 
         expect(response?.headers()['cache-control']).toContain('no-store');
@@ -36,8 +21,10 @@ test.describe('security boundaries', () => {
         expect(response?.headers()['x-frame-options']).toBe('DENY');
     });
 
-    test('the service worker never stores private pages', async ({ page }) => {
-        await registerStudent(page);
+    test('the service worker never stores the data entry page', async ({
+        page,
+    }) => {
+        await page.goto('/');
         await page.evaluate(async () => navigator.serviceWorker?.ready);
         await page.reload();
         await page.goto('/apply/specialization');

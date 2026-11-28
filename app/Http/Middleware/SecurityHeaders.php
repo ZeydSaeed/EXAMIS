@@ -52,7 +52,9 @@ class SecurityHeaders
         // Only requests that went through the session can have a user. Asking
         // the guard elsewhere (a 404, the health checks) could sign a user in
         // from the remember cookie outside any session.
-        if ($request->hasSession() && $request->user() !== null) {
+        // The data entry page has no user but shows the student just saved.
+        if (($request->hasSession() && $request->user() !== null)
+            || $request->routeIs('apply.specialization', 'apply.specialization.store')) {
             $headers->set('Cache-Control', 'no-store, private');
         }
 

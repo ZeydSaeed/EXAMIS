@@ -142,17 +142,12 @@ it('never shares the full user model with the browser', function () {
             ->has('translations.common'));
 });
 
-it('encrypts page history and rotates the key at logout', function () {
+it('encrypts page history on the data entry page', function () {
     URL::forceScheme('https');
-    $user = applicant();
 
-    $this->actingAs($user)->get(route('apply.specialization'))
+    $this->get(route('apply.specialization'))
         ->assertInertia(fn (Assert $page) => $page->component('apply/specialization'));
     expect($this->get(route('apply.specialization'))->viewData('page')['encryptHistory'] ?? false)->toBeTrue();
-
-    $this->post(route('student.logout'))->assertRedirect(route('start'));
-
-    expect($this->get('/')->viewData('page')['clearHistory'] ?? false)->toBeTrue();
 });
 
 it('opens on the standalone start page with both logos, and keeps the portal home at /portal', function () {

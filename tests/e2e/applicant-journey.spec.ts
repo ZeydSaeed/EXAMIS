@@ -1,79 +1,64 @@
 import { expect, test } from '@playwright/test';
-import {
-    completeApplicationForm,
-    fillUpToDocuments,
-    pngFile,
-    registerStudent,
-    sendCompletedForm,
-    startApplication,
-    uploadDocument,
-} from './helpers';
+import { fillStudentEntry } from './helpers';
 
-test.describe('student journey', () => {
-    test('registers with a mobile number after accepting the terms', async ({
+test.describe('student data entry', () => {
+    test('the start page opens the data entry page directly', async ({
         page,
     }) => {
-        await registerStudent(page);
+        await page.goto('/');
+        await page.getByTestId('start-login').click();
 
+        await expect(page).toHaveURL(/\/apply\/specialization$/);
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.getByTestId('branch-select')).toBeVisible();
+        await expect(page.locator('#student_name')).toBeVisible();
+        await expect(page.locator('#phone')).toBeEditable();
     });
 
-    test('cannot register before accepting the terms', async ({ page }) => {
-        await page.goto('/register');
-
-        await expect(page).toHaveURL(/\/apply\/terms/);
-    });
-
-    test('corrects, sends and prints an application, then the account closes', async ({
+    test('saves a student, then keeps the branch and specialization for the next one', async ({
         page,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(60_000);
 
-        await startApplication(page);
+        await page.goto('/apply/specialization');
+        await fillStudentEntry(page);
+        const branch = await page.getByTestId('branch-select').inputValue();
+        const specialization = await page
+            .getByTestId('specialization-select')
+            .inputValue();
 
-        // The form names what is wrong and stays on the step.
-        await page.locator('#student_name').fill('Sara');
-        await page.getByTestId('next-step').click();
-        await expect(page.getByTestId('form-notice')).toBeVisible();
-        await page.getByTestId('form-notice-close').click();
+        await page.getByTestId('entry-save').click();
 
-        await completeApplicationForm(page);
-        await sendCompletedForm(page);
-
-        // The account closes only after the form has arrived and the student says so.
-        await page.getByTestId('printed-form-download').click();
-        await page.getByTestId('confirm-action').click();
-        await expect(page).not.toHaveURL(/\/applications\//);
-    });
-
-    test('blocks a file type that the document does not allow', async ({
-        page,
-    }) => {
-        await startApplication(page);
-        await fillUpToDocuments(page);
-
-        await page.getByTestId('file-personal_photo').setInputFiles({
-            name: 'notes.txt',
-            mimeType: 'text/plain',
-            buffer: Buffer.from('hello'),
-        });
-        await expect(
-            page.getByText('نوع الملف غير مسموح لهذا المستند.'),
-        ).toBeVisible();
-
-        await uploadDocument(page, 'personal_photo', pngFile('portrait.png'));
-        await expect(page.getByTestId('document-personal_photo')).toContainText(
-            'مقبول',
+        await expect(page.getByTestId('entry-saved')).toContainText(
+            'سارة علي حسين كاظم',
         );
+        await expect(page.getByTestId('saved-reference')).not.toBeEmpty();
+        await expect(page.getByTestId('saved-student-number')).not.toBeEmpty();
+
+        // The next student starts from empty fields and the same choice.
+        await expect(page.locator('#student_name')).toHaveValue('');
+        await expect(page.locator('#phone')).toHaveValue('');
+        await expect(page.getByTestId('branch-select')).toHaveValue(branch);
+        await expect(page.getByTestId('specialization-select')).toHaveValue(
+            specialization,
+        );
+
+        // The choice also survives a reload.
+        await page.reload();
+        await expect(page.getByTestId('branch-select')).toHaveValue(branch);
     });
 
-    test('names the missing document before the review step', async ({
-        page,
-    }) => {
-        await startApplication(page);
-        await fillUpToDocuments(page);
-        await page.getByTestId('next-step').click();
+    test('names the missing fields instead of saving', async ({ page }) => {
+        await page.goto('/apply/specialization');
+        await page.getByTestId('entry-save').click();
 
-        await expect(page.getByTestId('form-notice')).toBeVisible();
+        await expect(
+            page.getByText('يرجى إكمال الحقول المؤشرة أو تصحيحها.'),
+        ).toBeVisible();
+        await expect(page.locator('#phone')).toHaveAttribute(
+            'aria-invalid',
+            'true',
+        );
+        await expect(page.getByTestId('entry-saved')).toHaveCount(0);
     });
 });

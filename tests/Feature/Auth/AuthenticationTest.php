@@ -55,16 +55,6 @@ test('a student account can not use the staff sign-in, even with a password', fu
     $this->assertGuest();
 });
 
-test('users can logout', function () {
-    $user = User::factory()->create();
-
-    $response = $this->actingAs($user)->post(route('student.logout'));
-
-    $response->assertRedirect(route('start'));
-
-    $this->assertGuest();
-});
-
 test('sign-in is rate limited', function () {
     $user = unenrolledStaff();
 

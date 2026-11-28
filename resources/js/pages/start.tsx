@@ -1,11 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { BrandBackdrop } from '@/components/examis/brand-backdrop';
 import { ExamisMark } from '@/components/examis/examis-mark';
 import { StartContacts } from '@/components/examis/start-contacts';
 import { Button } from '@/components/ui/button';
 import { useTrans } from '@/hooks/use-trans';
-import { dashboard } from '@/routes';
 import apply from '@/routes/apply';
 
 /**
@@ -18,8 +17,7 @@ import apply from '@/routes/apply';
  */
 export default function Start() {
     const { t, isRtl } = useTrans();
-    const { auth, name } = usePage().props;
-    const Forward = isRtl ? ArrowLeft : ArrowRight;
+    const { name } = usePage().props;
 
     return (
         <>
@@ -89,35 +87,19 @@ export default function Start() {
                         </div>
 
                         <div className="mt-[2.5svh] flex w-full max-w-md flex-col gap-3 motion-safe:animate-[start-rise_0.7s_0.3s_ease-out_both] sm:max-w-none sm:flex-row sm:justify-center">
-                            {auth.user ? (
-                                <Button
-                                    size="lg"
-                                    className="h-[clamp(2.25rem,6svh,3rem)] px-8 text-base shadow-lg"
-                                    asChild
+                            <Button
+                                size="lg"
+                                className="h-[clamp(2.25rem,6svh,3rem)] px-8 text-base shadow-[var(--examis-navy)]/20 shadow-lg"
+                                asChild
+                            >
+                                <Link
+                                    href={apply.specialization()}
+                                    data-test="start-login"
                                 >
-                                    <Link href={dashboard()}>
-                                        {t('home.go_to_account')}
-                                        <Forward
-                                            className="size-4"
-                                            aria-hidden
-                                        />
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    size="lg"
-                                    className="h-[clamp(2.25rem,6svh,3rem)] px-8 text-base shadow-[var(--examis-navy)]/20 shadow-lg"
-                                    asChild
-                                >
-                                    <Link
-                                        href={apply.terms()}
-                                        data-test="start-login"
-                                    >
-                                        <LogIn className="size-5" aria-hidden />
-                                        {t('start.enter_form')}
-                                    </Link>
-                                </Button>
-                            )}
+                                    <LogIn className="size-5" aria-hidden />
+                                    {t('start.enter_form')}
+                                </Link>
+                            </Button>
                         </div>
                     </main>
 

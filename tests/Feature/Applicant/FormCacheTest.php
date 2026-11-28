@@ -3,7 +3,6 @@
 use App\Jobs\WarmApplicationForm;
 use App\Models\Application;
 use App\Services\Receipts\ReceiptRenderer;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -57,18 +56,6 @@ it('keeps nothing on a public disk', function () {
     app(ReceiptRenderer::class)->cached($application);
 
     expect(Storage::disk('local')->path(keptForms($application)[0]))->not->toContain('public');
-});
-
-it('builds the form on the queue as the application is sent, not inside the request', function () {
-    Queue::fake();
-    $application = readyDraft();
-
-    $this->actingAs($application->user)
-        ->post(route('applications.submit', $application), ['declaration' => '1'])
-        ->assertRedirect(route('applications.printed', $application));
-
-    expect(keptForms($application))->toBeEmpty();
-    Queue::assertPushed(WarmApplicationForm::class, fn (WarmApplicationForm $job): bool => $job->applicationId === $application->id && $job->locale === app()->getLocale());
 });
 
 it('keeps the copy the queued job builds, in the language the student used', function () {

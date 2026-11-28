@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Models\ContentPage;
 use App\Models\ExamPeriod;
-use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,7 +33,6 @@ class HomeController extends Controller
         return Inertia::render('welcome', [
             'openPeriods' => $periods,
             'pages' => $pages,
-            'canRegister' => Route::has('register'),
         ]);
     }
 }

@@ -2,7 +2,6 @@
 
 use App\Enums\ApplicationStatus;
 use App\Enums\Role;
-use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\Application;
 use App\Models\AuditEvent;
 use App\Models\DocumentType;
@@ -11,60 +10,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     seedReferenceData();
-});
-
-it('renders the applicant dashboard with only the applicant\'s own applications', function () {
-    $this->withoutMiddleware(EnsureAccountIsActive::class);
-
-    $mine = Application::factory()->submitted()->create();
-    Application::factory()->submitted()->create();
-
-    $this->actingAs($mine->user)->get(route('dashboard'))
-        ->assertRedirect(route('applications.printed', $mine));
-});
-
-it('renders the application form with the governorates and what is missing', function () {
-    $application = readyDraft();
-
-    $this->actingAs($application->user)->get(route('applications.edit', $application))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('applicant/applications/edit')
-            ->where('application.lock_version', 1)
-            ->has('options.governorates', 18)
-            ->missing('options.branches')
-            ->where('application.labels.school_governorate', 'كربلاء')
-            ->has('documentTypes', 1)
-            ->where('missing.fields', [])
-            ->where('missing.documents', []));
-});
-
-it('redirects from the form to the summary once the review has started', function () {
-    $this->withoutMiddleware(EnsureAccountIsActive::class);
-
-    $application = Application::factory()->inStatus(ApplicationStatus::UnderReview)->create();
-
-    $this->actingAs($application->user)->get(route('applications.edit', $application))
-        ->assertRedirect(route('applications.show', $application));
-});
-
-it('shows the applicant a generic reviewer label instead of staff names', function () {
-    $reviewer = staffWith(Role::Reviewer);
-    $application = Application::factory()->inStatus(ApplicationStatus::RequiresCorrection)->create();
-    $application->events()->create(['actor_id' => $reviewer->id, 'type' => 'status_changed', 'to_status' => 'requires_correction', 'reason' => 'أعد رفع الصورة']);
-
-    $this->actingAs($application->user)->get(route('applications.show', $application))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('applicant/applications/show')
-            ->where('application.events.0.actor', __('applications.actors.staff'))
-            ->where('application.events.0.reason', 'أعد رفع الصورة')
-            ->where('application.events.0.metadata', null)
-            ->where('can.edit', true));
-});
-
-it('answers 404 when an applicant opens another applicant\'s application', function () {
-    $application = Application::factory()->submitted()->create();
-
-    $this->actingAs(applicant())->get(route('applications.show', $application))->assertNotFound();
 });
 
 it('renders the review screen with only the actions the role may take and audits the view', function () {

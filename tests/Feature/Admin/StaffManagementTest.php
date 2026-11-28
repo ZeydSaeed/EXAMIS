@@ -153,7 +153,7 @@ it('ends the current session of a deactivated user on their next request', funct
     $user = applicant();
     $user->forceFill(['deactivated_at' => now()])->save();
 
-    $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('apply.terms'));
+    $this->actingAs($user)->get(route('apply.specialization'))->assertRedirect(route('start'));
     $this->assertGuest();
 });
 

@@ -3,7 +3,6 @@
 use App\Enums\Portal;
 use App\Enums\Role;
 use App\Models\Application;
-use App\Models\ApplicationDocument;
 use App\Models\User;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Session\EncryptedStore;
@@ -36,14 +35,10 @@ it('answers staff paths with 404 on the student portal', function (string $metho
 it('answers student paths with 404 on the staff portal', function (string $method, string $path) {
     $this->call($method, staffUrl($path))->assertNotFound();
 })->with([
-    ['GET', '/apply/terms'],
-    ['GET', '/register'],
-    ['POST', '/register'],
+    ['GET', '/apply/specialization'],
+    ['POST', '/apply/specialization'],
     ['GET', '/portal'],
     ['GET', '/track'],
-    ['POST', '/student/login'],
-    ['GET', '/dashboard'],
-    ['GET', '/s/01966a1e-0000-7000-8000-000000000000'],
 ]);
 
 it('serves nothing but health checks on any other host', function () {
@@ -71,14 +66,6 @@ it('does not let a student session reach the staff portal', function () {
     expect(Auth::guard('staff')->check())->toBeFalse();
 });
 
-it('does not let a staff session reach the student area', function () {
-    $this->actingAs(staffWith(Role::Administrator))
-        ->get(studentUrl('/dashboard'))
-        ->assertRedirect(route('apply.terms'));
-
-    expect(Auth::guard('web')->check())->toBeFalse();
-});
-
 it('never resolves an account through the other guard', function () {
     $student = applicant();
     $staff = staffWith(Role::Reviewer);
@@ -89,19 +76,12 @@ it('never resolves an account through the other guard', function () {
         ->and(Auth::guard('staff')->getProvider()->retrieveById($staff->id)?->id)->toBe($staff->id);
 });
 
-it('does not honour a forged staff session id for a student, or the reverse', function () {
+it('does not honour a forged staff session id for a student', function () {
     $student = applicant();
-    $staff = staffWith(Role::Reviewer);
 
     $this->withSession([Auth::guard('staff')->getName() => $student->id])
         ->get(staffUrl('/admin'))
         ->assertRedirect(route('staff.login'));
-
-    $this->flushSession();
-
-    $this->withSession([Auth::guard('web')->getName() => $staff->id])
-        ->get(studentUrl('/dashboard'))
-        ->assertRedirect(route('apply.terms'));
 });
 
 it('keeps each portal in its own session', function () {
@@ -188,19 +168,15 @@ it('sends a deactivated staff member back to the staff sign-in', function () {
     $this->assertGuest();
 });
 
-it('serves documents and forms to staff on their own portal only', function () {
-    $staff = staffWith(Role::Supervisor);
-    $document = ApplicationDocument::factory()->verified()->create();
+it('serves forms to staff on their own portal only', function () {
     $application = Application::factory()->submitted()->create();
 
-    $this->actingAs($staff)->get(route('admin.applications.receipt', $application))->assertOk();
-    $this->actingAs($staff)->get(route('documents.show', $document))->assertRedirect(route('apply.terms'));
-    $this->actingAs($staff)->get(route('applications.receipt', $application))->assertRedirect(route('apply.terms'));
+    $this->actingAs(staffWith(Role::Supervisor))->get(route('admin.applications.receipt', $application))->assertOk();
+    $this->get(studentUrl('/applications/'.$application->uuid.'/receipt'))->assertNotFound();
 });
 
-it('links the student form QR code to the student portal from either portal', function () {
-    expect(route('receipts.verify', '01966a1e-0000-7000-8000-000000000000'))->toStartWith(studentUrl(''))
-        ->and(route('student.qr', '01966a1e-0000-7000-8000-000000000000'))->toStartWith(studentUrl(''));
+it('links the form verification QR code to the student portal from either portal', function () {
+    expect(route('receipts.verify', '01966a1e-0000-7000-8000-000000000000'))->toStartWith(studentUrl(''));
 });
 
 it('offers no way across from the staff sign-in page', function () {
