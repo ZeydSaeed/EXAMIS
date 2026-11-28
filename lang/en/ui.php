@@ -162,17 +162,15 @@ return [
 
     'start' => [
         'title' => 'External Examinations Applications',
-        'heading' => 'Applications for Vocational External Examinations',
+        'heading' => 'External Student Data Entry',
         'city' => 'Holy Karbala',
-        'enter_form' => 'Go to the application form',
+        'enter_form' => 'Enter student data',
         'tagline' => 'An online portal to submit and follow external examination applications easily and securely.',
         'credits_patron' => 'Under the patronage and supervision of Dr. Tahseen Al-Shaher',
         'credits_development' => 'Design and development: Dr. Zeyd Saeed',
         'credits_support' => 'Technical and administrative support: Mr. Mohammed Abdulbari',
         'moe_logo' => 'Ministry of Education logo',
         'vocational_logo' => 'General Directorate of Vocational Education logo',
-        'telegram_channel' => 'Official Telegram media channel of the Vocational Education Department in Holy Karbala',
-        'telegram_qr' => 'QR code for the Telegram media channel of the Vocational Education Department in Karbala',
         'footer' => 'Ministry of Education-General Directorate of Vocational Education-Vocational Education in Karbala © 2026-2027',
     ],
 
