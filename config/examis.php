@@ -55,8 +55,8 @@ return [
         'students_per_ip' => [
             'logins_per_minute' => (int) env('EXAMIS_STUDENT_LOGINS_PER_IP_PER_MINUTE', 60),
             'attempts_per_hour' => (int) env('EXAMIS_STUDENT_ATTEMPTS_PER_IP_PER_HOUR', 600),
-            'registrations_per_minute' => (int) env('EXAMIS_REGISTRATIONS_PER_IP_PER_MINUTE', 10),
-            'registrations_per_day' => (int) env('EXAMIS_REGISTRATIONS_PER_IP_PER_DAY', 300),
+            'registrations_per_minute' => (int) env('EXAMIS_REGISTRATIONS_PER_IP_PER_MINUTE', 30),
+            'registrations_per_day' => (int) env('EXAMIS_REGISTRATIONS_PER_IP_PER_DAY', 2000),
             'lookups_per_minute' => (int) env('EXAMIS_LOOKUPS_PER_IP_PER_MINUTE', 30),
             'lookups_per_hour' => (int) env('EXAMIS_LOOKUPS_PER_IP_PER_HOUR', 300),
         ],

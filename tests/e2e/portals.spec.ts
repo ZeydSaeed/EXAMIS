@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { staffURL, studentsURL } from '../../playwright.config';
-import { registerStudent, staffLogin } from './helpers';
+import { staffLogin } from './helpers';
 
 test.describe('two portals', () => {
     for (const path of [
@@ -19,7 +19,7 @@ test.describe('two portals', () => {
         });
     }
 
-    for (const path of ['/apply/terms', '/register', '/portal', '/track']) {
+    for (const path of ['/apply/specialization', '/portal', '/track']) {
         test(`${path} does not exist on the staff portal`, async ({ page }) => {
             const response = await page.goto(`${staffURL}${path}`);
 
@@ -27,11 +27,11 @@ test.describe('two portals', () => {
         });
     }
 
-    test('a signed-in student is a stranger to the staff portal', async ({
+    test('a student portal session is a stranger to the staff portal', async ({
         context,
         page,
     }) => {
-        await registerStudent(page);
+        await page.goto(`${studentsURL}/apply/specialization`);
 
         await page.goto(`${staffURL}/admin`);
         await expect(page).toHaveURL(/\/staff\/login/);
@@ -55,7 +55,7 @@ test.describe('two portals', () => {
         context,
         page,
     }) => {
-        await registerStudent(page);
+        await page.goto(`${studentsURL}/apply/specialization`);
 
         const student = (await context.cookies(studentsURL)).find(
             (cookie) => cookie.name === 'examis_students_session',
@@ -88,8 +88,8 @@ test.describe('two portals', () => {
         expect(cookie?.domain).toBe(new URL(staffURL).hostname);
         expect(cookie?.expires).toBe(-1);
 
-        await page.goto(`${studentsURL}/dashboard`);
-        await expect(page).toHaveURL(/\/apply\/terms/);
+        const response = await page.goto(`${studentsURL}/dashboard`);
+        expect(response?.status()).toBe(404);
     });
 
     test('the staff portal keeps out of search engines and service workers', async ({

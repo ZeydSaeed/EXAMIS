@@ -90,7 +90,7 @@ class Application extends Model
      * last school attended and `category_code` the specialization within
      * the branch. The student's and mother's names are entered part by part;
      * `full_name_ar` and `mother_name_ar` are composed from them. `phone` is
-     * always the account's mobile number (see SaveApplicationRequest).
+     * the student's mobile number, typed on the data entry page.
      * Status, numbering, ownership, assignment and timestamps are never mass
      * assignable.
      */
@@ -112,25 +112,6 @@ class Application extends Model
         'phone', 'district',
         'school_name', 'school_governorate_code', 'branch_code', 'category_code',
     ];
-
-    /**
-     * The form's steps with fields of their own; documents and the review
-     * follow. The form has no way back, so each step must be complete before
-     * the next one opens.
-     */
-    public const STEP_FIELDS = [
-        1 => [
-            'student_name', 'father_name', 'grandfather_name', 'great_grandfather_name',
-            'mother_first_name', 'mother_father_name', 'mother_grandfather_name', 'birth_date', 'birth_place_code', 'birth_place_other',
-            'gender',
-        ],
-        2 => ['phone', 'district'],
-        3 => ['school_name', 'school_governorate_code', 'school_governorate_other', 'branch_code', 'category_code'],
-    ];
-
-    public const STEP_DOCUMENTS = 4;
-
-    public const STEP_REVIEW = 5;
 
     /**
      * @var list<string>
@@ -341,23 +322,6 @@ class Application extends Model
             ->all();
 
         return ['fields' => $missingFields, 'documents' => array_values($missingDocuments)];
-    }
-
-    /**
-     * The last step this application may open: the first one still missing
-     * something, or the review when nothing is missing.
-     */
-    public function furthestStep(): int
-    {
-        ['fields' => $fields, 'documents' => $documents] = $this->missingRequirements();
-
-        foreach (self::STEP_FIELDS as $step => $stepFields) {
-            if (array_intersect($fields, $stepFields) !== []) {
-                return $step;
-            }
-        }
-
-        return $documents === [] ? self::STEP_REVIEW : self::STEP_DOCUMENTS;
     }
 
     /**

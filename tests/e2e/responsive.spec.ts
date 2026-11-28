@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startApplication } from './helpers';
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
     const overflow = await page.evaluate(
@@ -11,8 +10,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 for (const path of [
     '/',
-    '/apply/terms',
-    '/register',
+    '/apply/specialization',
     '/track',
     '/pages/instructions',
 ]) {
@@ -24,8 +22,8 @@ for (const path of [
     });
 }
 
-test('the application form fits a phone screen', async ({ page }) => {
-    await startApplication(page);
+test('the data entry page fits a phone screen', async ({ page }) => {
+    await page.goto('/apply/specialization');
     await expect(page.locator('#student_name')).toBeVisible();
     await expectNoHorizontalOverflow(page);
 

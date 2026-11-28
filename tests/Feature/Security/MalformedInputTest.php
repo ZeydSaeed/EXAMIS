@@ -18,33 +18,28 @@ it('refuses a null byte in a date filter instead of failing', function () {
 });
 
 it('refuses a null byte in a form field instead of failing', function () {
-    $application = Application::factory()->create();
-
-    $this->actingAs($application->user)
-        ->put(route('applications.update', $application), ['lock_version' => 1, 'birth_date' => "2006-05-20\0"])
+    $this->post(route('apply.specialization.store'), ['student_name' => 'علي', 'birth_date' => "2006-05-20\0"])
         ->assertStatus(400);
 
-    expect($application->fresh()->lock_version)->toBe(1);
+    expect(Application::query()->count())->toBe(0);
 });
 
 it('answers 404 for an application or document key that is not a UUID', function (string $route, string $parameter) {
-    $application = Application::factory()->create();
-    $user = $route === 'applications.show' ? $application->user : staffWith(Role::Supervisor);
+    Application::factory()->submitted()->create();
 
-    $this->actingAs($user)
+    $this->actingAs(staffWith(Role::Supervisor))
         ->get(route($route, [$parameter => '597592337783201897']))
         ->assertNotFound();
 })->with([
-    ['applications.show', 'application'],
     ['admin.applications.show', 'application'],
     ['admin.documents.show', 'document'],
 ]);
 
 it('still opens an application by its UUID', function () {
-    $application = Application::factory()->create();
+    $application = Application::factory()->submitted()->create();
 
-    $this->actingAs($application->user)
-        ->get(route('applications.show', $application))
+    $this->actingAs(staffWith(Role::Supervisor))
+        ->get(route('admin.applications.show', $application))
         ->assertSuccessful();
 });
 

@@ -2,6 +2,8 @@
 
 Load, concurrency and smoke tests for the student and staff portals, rebuilt on 2026-11-06 against release `0f0de40`. Design and evidence: `docs/external_link/quality-engineering/` (start with `05-k6-correction-plan.md`).
 
+> **Out of date (2026-11-28):** the student portal no longer has sign-in, the step-by-step form or uploads. Students are entered on one public page (`GET`/`POST /apply/specialization`) that submits at once. `lib/student.js`, `lib/journeys.js` and the student scenarios still follow the old journey and must be rewritten before the next run; the staff steps are current.
+
 **Nothing here may run against production, the public staging portals (`*.mahani-iq.com`) or any database other than an approved synthetic one.** The guard (`lib/guard.js`) refuses those before k6 sends a request, and every run needs the owner's approval (`15-implementation-roadmap.md`).
 
 ## Files

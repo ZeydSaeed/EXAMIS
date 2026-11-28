@@ -2,13 +2,9 @@
 
 namespace App\Http\Controllers\Applicant;
 
-use App\Actions\Applications\StoreApplicationDocument;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Applications\UploadDocumentRequest;
-use App\Models\Application;
 use App\Models\ApplicationDocument;
 use App\Services\Audit\AuditLogger;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -16,16 +12,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationDocumentController extends Controller
 {
-    public function store(UploadDocumentRequest $request, Application $application, StoreApplicationDocument $storeDocument): RedirectResponse
-    {
-        $type = $request->documentType();
-        abort_if($type === null, 422);
-
-        $storeDocument->handle($application, $type, $request->file('file'), $request->user());
-
-        return back();
-    }
-
     /**
      * Streams a verified document to its owner or authorized staff. Served
      * with a locked-down CSP and `nosniff`; images and PDFs may be shown

@@ -6,7 +6,7 @@ import { NetworkStatus } from '@/components/network-status';
 import { useDocumentLocale } from '@/hooks/use-document-locale';
 import { Button } from '@/components/ui/button';
 import { useTrans } from '@/hooks/use-trans';
-import { dashboard, home, register } from '@/routes';
+import { home } from '@/routes';
 import apply from '@/routes/apply';
 import pages from '@/routes/pages';
 import track from '@/routes/track';
@@ -18,7 +18,7 @@ import track from '@/routes/track';
 export default function PublicLayout({ children }: { children: ReactNode }) {
     useDocumentLocale();
 
-    const { auth, name, organization } = usePage().props;
+    const { name, organization } = usePage().props;
     const { t } = useTrans();
 
     const footerLinks = [
@@ -73,36 +73,11 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                                 {t('public.track_application')}
                             </Link>
                         </Button>
-                        {auth.user ? (
-                            <Button size="sm" variant="secondary" asChild>
-                                <Link href={dashboard()}>
-                                    {t('public.my_account')}
-                                </Link>
-                            </Button>
-                        ) : (
-                            <>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    asChild
-                                    className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-white/10 hover:text-primary-foreground"
-                                >
-                                    <Link href={apply.terms()}>
-                                        {t('auth.login')}
-                                    </Link>
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    asChild
-                                    className="hidden sm:inline-flex"
-                                >
-                                    <Link href={register()}>
-                                        {t('auth.register')}
-                                    </Link>
-                                </Button>
-                            </>
-                        )}
+                        <Button size="sm" variant="secondary" asChild>
+                            <Link href={apply.specialization()}>
+                                {t('start.enter_form')}
+                            </Link>
+                        </Button>
                         <ExamisMark className="ms-1 h-11 w-auto shrink-0" />
                     </nav>
                 </div>

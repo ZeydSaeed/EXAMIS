@@ -176,21 +176,6 @@ class User extends Authenticatable implements HasLocalePreference
     }
 
     /**
-     * The sent application whose form this student has yet to print or
-     * download. The account stays open, and goes nowhere else, until they do.
-     */
-    public function applicationAwaitingPrint(): ?Application
-    {
-        if (! $this->isApplicant()) {
-            return null;
-        }
-
-        $application = $this->applications()->whereNotNull('reference_number')->latest('id')->first();
-
-        return $application?->waitsOnStudent() === false ? $application : null;
-    }
-
-    /**
      * @return list<Role>
      */
     public function roles(): array

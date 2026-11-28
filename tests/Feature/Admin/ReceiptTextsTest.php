@@ -41,7 +41,7 @@ it('prints the edited texts, numbering the list items', function () {
     expect($page->is_published)->toBeFalse();
 
     $application = Application::factory()->submitted()->create(['branch_code' => 'COM', 'category_code' => 'COM_ACC']);
-    $text = extractPdfText((string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent());
+    $text = extractPdfText((string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent());
 
     expect($text)->toContain(visualOrder('مرحلة ثانية للتجربة'))
         ->and($text)->toContain(visualOrder('أتعهد بنص معدل للتجربة'))
@@ -60,7 +60,7 @@ it('fills the letter placeholders and refuses unknown ones', function () {
     ]))->assertSessionHasNoErrors();
 
     $application = Application::factory()->submitted()->create(['branch_code' => 'COM', 'category_code' => 'COM_ACC']);
-    $text = extractPdfText((string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent());
+    $text = extractPdfText((string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent());
 
     expect($text)->toContain(visualOrder('أرجو قبول اشتراكي'))
         ->and($text)->not->toContain('{');

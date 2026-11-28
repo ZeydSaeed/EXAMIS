@@ -45,8 +45,8 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn (Request $request): string => route(Portal::forRequest($request) === Portal::Staff ? 'staff.login' : 'apply.terms'));
-        $middleware->redirectUsersTo(fn (Request $request): string => route(Portal::forRequest($request) === Portal::Staff ? 'admin.home' : 'dashboard'));
+        $middleware->redirectGuestsTo(fn (Request $request): string => route(Portal::forRequest($request) === Portal::Staff ? 'staff.login' : 'start'));
+        $middleware->redirectUsersTo(fn (Request $request): string => route(Portal::forRequest($request) === Portal::Staff ? 'admin.home' : 'start'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

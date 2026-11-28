@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Applications\SubmitApplication;
 use App\Enums\DocumentStatus;
 use App\Jobs\ScanApplicationDocument;
 use App\Models\Application;
@@ -9,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 
 it('passes on a consistent database and storage', function () {
     $application = readyDraft();
-    $this->actingAs($application->user)->post(route('applications.submit', $application), ['declaration' => '1']);
+    app(SubmitApplication::class)->handle($application, $application->user);
 
     $this->artisan('examis:verify-integrity', ['--hashes' => true])
         ->expectsOutputToContain('All integrity checks passed.')
@@ -36,7 +37,7 @@ it('detects tampered document contents', function () {
 
 it('detects a numbering counter that would reissue existing references', function () {
     $application = readyDraft();
-    $this->actingAs($application->user)->post(route('applications.submit', $application), ['declaration' => '1']);
+    app(SubmitApplication::class)->handle($application, $application->user);
     $application->examPeriod->forceFill(['last_sequence' => 0])->save();
 
     $this->artisan('examis:verify-integrity')

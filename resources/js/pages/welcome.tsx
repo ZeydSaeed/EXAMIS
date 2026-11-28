@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTrans } from '@/hooks/use-trans';
 import { formatDate } from '@/lib/format';
-import { dashboard, register } from '@/routes';
+import apply from '@/routes/apply';
 import pages from '@/routes/pages';
 import track from '@/routes/track';
 
@@ -23,16 +23,11 @@ type Props = {
         closes_at: string;
     }[];
     pages: { slug: string; title: string }[];
-    canRegister: boolean;
 };
 
-export default function Welcome({
-    openPeriods,
-    pages: contentPages,
-    canRegister,
-}: Props) {
+export default function Welcome({ openPeriods, pages: contentPages }: Props) {
     const { t, locale } = useTrans();
-    const { auth, organization } = usePage().props;
+    const { organization } = usePage().props;
 
     const steps = [
         {
@@ -74,21 +69,11 @@ export default function Welcome({
                             {t('home.subheadline')}
                         </p>
                         <div className="flex flex-wrap gap-3">
-                            {auth.user ? (
-                                <Button size="lg" asChild>
-                                    <Link href={dashboard()}>
-                                        {t('home.go_to_account')}
-                                    </Link>
-                                </Button>
-                            ) : (
-                                canRegister && (
-                                    <Button size="lg" asChild>
-                                        <Link href={register()}>
-                                            {t('home.start_now')}
-                                        </Link>
-                                    </Button>
-                                )
-                            )}
+                            <Button size="lg" asChild>
+                                <Link href={apply.specialization()}>
+                                    {t('start.enter_form')}
+                                </Link>
+                            </Button>
                             <Button size="lg" variant="outline" asChild>
                                 <Link href={track.create()}>
                                     <Search className="size-4" aria-hidden />

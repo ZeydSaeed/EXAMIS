@@ -26,7 +26,7 @@ it('renders an A4 receipt whose Arabic text can be extracted', function () {
         'reference_number' => 'EX2027-0000019',
     ]);
 
-    $response = $this->actingAs($application->user)->get(route('applications.receipt', $application));
+    $response = $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application));
 
     $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $pdf = (string) $response->getContent();
@@ -59,7 +59,7 @@ it('names the form after the student and their student number', function () {
     ]);
     $application->user->forceFill(['student_number' => 12345])->save();
 
-    $response = $this->actingAs($application->user)->get(route('applications.receipt', $application));
+    $response = $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application));
 
     $response->assertOk();
     expect($response->headers->get('Content-Disposition'))
@@ -72,7 +72,7 @@ it('names the form after the student and their student number', function () {
 it('follows the form with the request letter, the information form, the required documents and the pledge', function () {
     $application = Application::factory()->submitted()->create(['branch_code' => 'COM', 'category_code' => 'COM_ACC']);
 
-    $pdf = (string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent();
+    $pdf = (string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent();
     $user = $application->user->refresh();
 
     $text = extractPdfText($pdf);
@@ -90,7 +90,7 @@ it('follows the form with the request letter, the information form, the required
 it('adds the test form with the centre of the specialization', function (string $branch, string $category, string $centre) {
     $application = Application::factory()->submitted()->create(['branch_code' => $branch, 'category_code' => $category]);
 
-    $pdf = (string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent();
+    $pdf = (string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent();
 
     $text = extractPdfText($pdf);
     expect((new Parser)->parseContent($pdf)->getPages())->toHaveCount(6)
@@ -118,9 +118,9 @@ it('prints the verified personal photo in the photo box', function () {
     ]);
     Storage::disk('documents')->put($photo->path, (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
 
-    $withPhoto = (string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent();
+    $withPhoto = (string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent();
     $photo->forceFill(['status' => DocumentStatus::Pending])->save();
-    $withoutVerifiedPhoto = (string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent();
+    $withoutVerifiedPhoto = (string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent();
 
     // The authority logo (when provided) is an image too, so compare counts.
     expect(substr_count($withPhoto, '/Subtype /Image'))
@@ -135,7 +135,7 @@ it('prints the verified personal photo in the photo box', function () {
 it('encodes only the verification link in the QR code, not personal data', function () {
     $application = Application::factory()->submitted()->create(['national_id_number' => '199912345678']);
 
-    $pdf = (string) $this->actingAs($application->user)->get(route('applications.receipt', $application))->getContent();
+    $pdf = (string) $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->getContent();
 
     expect(extractPdfText($pdf))->not->toContain('199912345678');
 });
@@ -143,7 +143,7 @@ it('encodes only the verification link in the QR code, not personal data', funct
 it('audits every receipt issued', function () {
     $application = Application::factory()->submitted()->create();
 
-    $this->actingAs($application->user)->get(route('applications.receipt', $application))->assertOk();
+    $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->assertOk();
 
     expect(AuditEvent::query()->where('action', 'receipt.downloaded')->where('subject_id', $application->id)->count())->toBe(1);
 });
@@ -151,13 +151,7 @@ it('audits every receipt issued', function () {
 it('has no receipt before submission', function () {
     $application = Application::factory()->complete()->create();
 
-    $this->actingAs($application->user)->get(route('applications.receipt', $application))->assertForbidden();
-});
-
-it('answers 404 to other applicants', function () {
-    $application = Application::factory()->submitted()->create();
-
-    $this->actingAs(applicant())->get(route('applications.receipt', $application))->assertNotFound();
+    $this->actingAs(staffWith(Role::Reviewer))->get(route('admin.applications.receipt', $application))->assertNotFound();
 });
 
 it('lets staff who can see the application reprint the receipt', function () {

@@ -26,7 +26,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useTrans } from '@/hooks/use-trans';
-import { dashboard } from '@/routes';
+import { start } from '@/routes';
 import admin from '@/routes/admin';
 import pages from '@/routes/pages';
 import type { NavItem } from '@/types';
@@ -118,7 +118,7 @@ export function AppSidebar() {
     ];
 
     const isStaff = auth.user.account_type === 'staff';
-    const homeHref = isStaff ? admin.home() : dashboard();
+    const homeHref = isStaff ? admin.home() : start();
 
     // Administrators set staff passwords; only they change their own.
     const footerItems: NavItem[] = isStaff
