@@ -16,8 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The student data entry page: the branch and specialization, and the
- * personal and contact details of one student, saved and submitted
- * together. Every field is required except the house address numbers.
+ * personal details, last school and phone number of one student, saved
+ * and submitted together. Every field is required.
  */
 class StudentEntryRequest extends FormRequest
 {
@@ -34,7 +34,6 @@ class StudentEntryRequest extends FormRequest
     public function rules(): array
     {
         $namePart = ['required', 'string', 'min:2', 'max:40', 'regex:/^[\p{Arabic}\s\.\-]+$/u'];
-        $houseNumber = ['nullable', 'string', 'max:10', 'regex:/^[0-9A-Za-z\/\-]+$/'];
         $governorates = app(ReferenceData::class)->codes(ReferenceType::Governorate);
         $choices = app(OpenPeriodChoices::class);
         $branches = $choices->branches($this->period());
@@ -56,10 +55,7 @@ class StudentEntryRequest extends FormRequest
                 'nullable', 'string', 'min:2', 'max:100',
             ],
             'gender' => ['required', Rule::enum(Gender::class)],
-            'district' => ['required', 'string', 'min:2', 'max:100'],
-            'mahalla' => $houseNumber,
-            'alley' => $houseNumber,
-            'house_number' => $houseNumber,
+            'school_name' => ['required', 'string', 'min:3', 'max:150'],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9]{10,15}$/'],
         ];
     }
@@ -83,23 +79,14 @@ class StudentEntryRequest extends FormRequest
     }
 
     /**
-     * Arabic-Indic digits and stray spaces are normalised first, so typing on
-     * an Arabic keyboard is not rejected.
+     * Stray spaces are removed and Arabic-Indic digits in the phone number
+     * read as digits, so typing on an Arabic keyboard is not rejected.
      */
     protected function prepareForValidation(): void
     {
         $normalized = [];
 
-        foreach (['mahalla', 'alley', 'house_number'] as $field) {
-            if (is_string($this->input($field))) {
-                $normalized[$field] = preg_replace('/\s+/', '', strtr($this->input($field), [
-                    '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-                    '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-                ]));
-            }
-        }
-
-        foreach ([...Application::NAME_PARTS, ...Application::MOTHER_NAME_PARTS, 'birth_place_other', 'district'] as $field) {
+        foreach ([...Application::NAME_PARTS, ...Application::MOTHER_NAME_PARTS, 'birth_place_other', 'school_name'] as $field) {
             if (is_string($this->input($field))) {
                 $normalized[$field] = trim((string) preg_replace('/\s+/u', ' ', $this->input($field)));
             }

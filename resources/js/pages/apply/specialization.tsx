@@ -47,10 +47,7 @@ const EMPTY_STUDENT = {
     birth_place_code: '',
     birth_place_other: '',
     gender: '',
-    district: '',
-    mahalla: '',
-    alley: '',
-    house_number: '',
+    school_name: '',
     phone: '',
 };
 
@@ -66,11 +63,9 @@ const NAME_FIELDS: StudentField[] = [
     'mother_grandfather_name',
 ];
 
-const ADDRESS_NUMBERS: StudentField[] = ['mahalla', 'alley', 'house_number'];
-
 /**
  * Student data entry, open to anyone and on one page: the branch and
- * specialization, the personal details and the contact details, then Save,
+ * specialization, the personal details, the last school and the phone number, then Save,
  * which submits the application. The branch and specialization stay chosen
  * for the next student; everything else is emptied.
  */
@@ -434,40 +429,13 @@ export default function StudentEntry({
                                 className="grid gap-5 rounded-3xl border border-white/60 bg-white/75 p-5 shadow-[var(--examis-navy)]/5 shadow-xl backdrop-blur-md sm:grid-cols-2 sm:p-6 dark:border-white/10 dark:bg-white/5"
                             >
                                 <Field
-                                    id="governorate"
-                                    label={t('fields.governorate')}
-                                >
-                                    <Input
-                                        id="governorate"
-                                        value={t('fields.karbala')}
-                                        readOnly
-                                        className="bg-muted"
-                                    />
-                                </Field>
-                                <Field
-                                    id="district"
-                                    label={t('fields.district')}
-                                    error={form.errors.district}
+                                    id="school_name"
+                                    label={t('fields.school_name')}
+                                    error={form.errors.school_name}
                                     required
                                 >
-                                    {input('district')}
+                                    {input('school_name')}
                                 </Field>
-                                {ADDRESS_NUMBERS.map((field) => (
-                                    <Field
-                                        key={field}
-                                        id={field}
-                                        label={t(`fields.${field}`)}
-                                        error={form.errors[field]}
-                                    >
-                                        {input(field, {
-                                            dir: 'ltr',
-                                            inputMode: 'numeric',
-                                            placeholder: t('common.optional'),
-                                            className:
-                                                'rtl:placeholder:text-right',
-                                        })}
-                                    </Field>
-                                ))}
                                 <Field
                                     id="phone"
                                     label={t('fields.phone')}

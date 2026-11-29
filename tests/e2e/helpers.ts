@@ -64,10 +64,7 @@ export async function fillStudentEntry(page: Page): Promise<void> {
     await page.locator('select#birth_place_code').selectOption({ index: 1 });
     await page.locator('#gender').selectOption('female');
 
-    await page.locator('#district').fill('حي الحسين');
-    await page.locator('#mahalla').fill('630');
-    await page.locator('#alley').fill('44');
-    await page.locator('#house_number').fill('164');
+    await page.locator('#school_name').fill('إعدادية الفردوس للبنات');
     await page.locator('#phone').fill('07701234567');
 }
 

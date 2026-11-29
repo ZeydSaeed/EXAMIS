@@ -40,10 +40,7 @@ function studentEntry(array $changes = []): array
         'birth_date' => '2006-05-20',
         'birth_place_code' => 'KRB',
         'gender' => 'male',
-        'district' => 'حي الحسين',
-        'mahalla' => '630',
-        'alley' => '44',
-        'house_number' => '164',
+        'school_name' => 'إعدادية الفردوس للبنين',
         'phone' => '07701234567',
         ...$changes,
     ];
@@ -93,8 +90,9 @@ test('save submits the application to staff with a reference number', function (
         ->and($application->branch_code)->toBe('IND')
         ->and($application->category_code)->toBe('IND_ELC')
         ->and($application->phone)->toBe('07701234567')
-        ->and($application->district)->toBe('حي الحسين')
-        ->and($application->house_number)->toBe('164')
+        ->and($application->school_name)->toBe('إعدادية الفردوس للبنين')
+        ->and($application->district)->toBeNull()
+        ->and($application->house_number)->toBeNull()
         ->and($application->events()->pluck('type')->all())->toBe([ApplicationEventType::Created, ApplicationEventType::StatusChanged])
         ->and(AuditEvent::query()->where('action', 'application.submitted')->where('subject_id', $application->id)->exists())->toBeTrue();
 
@@ -140,21 +138,21 @@ test('the branch and specialization stay chosen for the next student, and the sa
     expect(session(StudentEntryController::SESSION_KEY))->toBe(['branch_code' => 'COM', 'category_code' => 'COM_ACC']);
 });
 
-test('every field is required except the house address numbers', function () {
+test('every field is required, and the address is no longer taken', function () {
     ExamPeriod::factory()->create();
 
     $this->post(route('apply.specialization.store'), [])
         ->assertSessionHasErrors([
             'branch_code', 'category_code', 'student_name', 'father_name', 'grandfather_name', 'great_grandfather_name',
             'mother_first_name', 'mother_father_name', 'mother_grandfather_name', 'birth_date', 'birth_place_code',
-            'gender', 'district', 'phone',
+            'gender', 'school_name', 'phone',
         ])
-        ->assertSessionDoesntHaveErrors(['mahalla', 'alley', 'house_number']);
+        ->assertSessionDoesntHaveErrors(['district', 'mahalla', 'alley', 'house_number']);
 
-    $this->post(route('apply.specialization.store'), studentEntry(['mahalla' => null, 'alley' => null, 'house_number' => null]))
+    $this->post(route('apply.specialization.store'), studentEntry(['district' => 'حي الحسين', 'house_number' => '164']))
         ->assertSessionHasNoErrors();
 
-    expect(Application::query()->count())->toBe(1);
+    expect(Application::query()->sole()->only(['district', 'house_number']))->toBe(['district' => null, 'house_number' => null]);
 });
 
 test('the phone number is typed in, normalised and checked', function () {
