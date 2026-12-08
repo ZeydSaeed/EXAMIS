@@ -371,6 +371,12 @@ return [
     ],
 
     'admin' => [
+        'edit' => 'Edit',
+        'edit_details' => 'Edit student details',
+        'details_saved' => 'Your changes were saved.',
+        'student_number_fixed' => 'The student number is fixed and cannot be changed.',
+        'save_details' => 'Save changes',
+        'back_to_applications' => 'Back to applications',
         'dashboard_title' => 'Admin dashboard',
         'dashboard_description' => 'Overview of the applications you are allowed to see.',
         'by_status' => 'By status',

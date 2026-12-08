@@ -5,6 +5,7 @@ return [
     'applications.view' => 'عرض الطلبات',
     'applications.view_all' => 'عرض كل الطلبات',
     'applications.review' => 'تدقيق الطلبات',
+    'applications.edit' => 'تعديل بيانات الطلاب',
     'applications.decide' => 'البت في الطلبات',
     'applications.assign' => 'إسناد الطلبات',
     'applications.reopen' => 'إعادة فتح الطلبات',

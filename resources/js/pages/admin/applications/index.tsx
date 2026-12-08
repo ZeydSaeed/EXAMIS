@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import { Eye, Inbox, Plus, Trash2 } from 'lucide-react';
+import { Eye, Inbox, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/examis/confirm-dialog';
@@ -39,6 +39,8 @@ type Row = {
     phone: string | null;
     decisions: { value: string; label: string; requires_reason: boolean }[];
     contact: MessageContact | null;
+    /** Administrators and supervisors correct the student's details. */
+    can_edit: boolean;
     /** Only for staff who may edit the database. */
     manage: {
         student_key: string;
@@ -378,7 +380,9 @@ export default function AdminApplications({
     // Held here: a decision can take the row out of a filtered list.
     const [sent, setSent] = useState<SentMessage | null>(null);
     const [deleting, setDeleting] = useState<Row | null>(null);
-    const showActions = applications.data.some((row) => row.manage !== null);
+    const showActions = applications.data.some(
+        (row) => row.can_edit || row.manage !== null,
+    );
     const { search, setSearch, urlFor, visit, tableArea } = useListQuery({
         url: admin.applications.index.url,
         filters,
@@ -575,8 +579,29 @@ export default function AdminApplications({
                                             </td>
                                             {showActions && (
                                                 <td className="text-center!">
-                                                    {row.manage && (
-                                                        <div className="flex items-center justify-center gap-1">
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        {row.can_edit && (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                asChild
+                                                            >
+                                                                <Link
+                                                                    href={admin.applications.edit(
+                                                                        row.uuid,
+                                                                    )}
+                                                                    data-test="edit-application"
+                                                                >
+                                                                    <Pencil
+                                                                        aria-hidden
+                                                                    />
+                                                                    {t(
+                                                                        'admin.edit',
+                                                                    )}
+                                                                </Link>
+                                                            </Button>
+                                                        )}
+                                                        {row.manage && (
                                                             <Button
                                                                 type="button"
                                                                 variant="ghost"
@@ -595,8 +620,8 @@ export default function AdminApplications({
                                                                     'admin.delete_student',
                                                                 )}
                                                             </Button>
-                                                        </div>
-                                                    )}
+                                                        )}
+                                                    </div>
                                                 </td>
                                             )}
                                         </tr>

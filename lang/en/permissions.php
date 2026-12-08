@@ -5,6 +5,7 @@ return [
     'applications.view' => 'View applications',
     'applications.view_all' => 'View all applications',
     'applications.review' => 'Review applications',
+    'applications.edit' => 'Edit student details',
     'applications.decide' => 'Decide applications',
     'applications.assign' => 'Assign applications',
     'applications.reopen' => 'Reopen applications',

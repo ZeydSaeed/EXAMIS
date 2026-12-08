@@ -371,6 +371,12 @@ return [
     ],
 
     'admin' => [
+        'edit' => 'تعديل',
+        'edit_details' => 'تعديل بيانات الطالب',
+        'details_saved' => 'حُفظت التعديلات.',
+        'student_number_fixed' => 'رقم الطالب ثابت ولا يُعدّل.',
+        'save_details' => 'حفظ التعديلات',
+        'back_to_applications' => 'رجوع إلى الطلبات',
         'dashboard_title' => 'لوحة الإدارة',
         'dashboard_description' => 'نظرة عامة على الطلبات التي يحق لك الاطلاع عليها.',
         'by_status' => 'حسب الحالة',

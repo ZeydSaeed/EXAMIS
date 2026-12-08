@@ -14,6 +14,7 @@ enum Permission: string
     case ApplicationsDecide = 'applications.decide';
     case ApplicationsAssign = 'applications.assign';
     case ApplicationsReopen = 'applications.reopen';
+    case ApplicationsEdit = 'applications.edit';
     case DocumentsView = 'documents.view';
     case PeriodsManage = 'periods.manage';
     case ContentManage = 'content.manage';

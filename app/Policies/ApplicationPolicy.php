@@ -83,6 +83,19 @@ class ApplicationPolicy
         return $user->hasPermission(Permission::ApplicationsAssign) ? Response::allow() : Response::deny();
     }
 
+    /**
+     * Correcting a student's details from the staff portal: administrators
+     * and supervisors (applications.edit). The student number never changes.
+     */
+    public function editDetails(User $user, Application $application): Response
+    {
+        if (! $application->isVisibleToStaff($user)) {
+            return Response::denyAsNotFound();
+        }
+
+        return $user->hasPermission(Permission::ApplicationsEdit) ? Response::allow() : Response::deny();
+    }
+
     public function downloadReceipt(User $user, Application $application): Response
     {
         if (! $this->isOwner($user, $application) && ! $application->isVisibleToStaff($user)) {
