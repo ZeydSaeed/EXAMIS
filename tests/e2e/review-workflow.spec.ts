@@ -93,7 +93,13 @@ test('the applications list shows the agreed columns and decides in place', asyn
         'الحالة',
         'رقم الموبايل',
         'معاينة',
+        'الإجراءات',
     ]);
+
+    // Supervisors may correct the student's details.
+    await expect(
+        staffPage.getByTestId('edit-application').first(),
+    ).toBeVisible();
 
     // The preview opens the student's form in its own tab.
     const preview = staffPage.getByTestId(`preview-${studentNumber}`);
