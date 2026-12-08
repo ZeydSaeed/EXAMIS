@@ -10,9 +10,10 @@ const split = (value: string | null): Parts => {
     return { day, month, year };
 };
 
-/** Feb 29 stays open while the year is not chosen yet. */
-const daysIn = (month: string, year: string) =>
-    month ? new Date(Number(year || 2000), Number(month), 0).getDate() : 31;
+/** Every month offers 31 days; the server refuses a date that does not exist. */
+const DAYS = Array.from({ length: 31 }, (_, index) =>
+    String(index + 1).padStart(2, '0'),
+);
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -49,10 +50,6 @@ export function DatePartsInput({
     const update = (part: keyof Parts, choice: string) => {
         const next = { ...parts, [part]: choice };
 
-        if (Number(next.day) > daysIn(next.month, next.year)) {
-            next.day = '';
-        }
-
         setDraft(next);
         onChange(
             next.day && next.month && next.year
@@ -61,10 +58,6 @@ export function DatePartsInput({
         );
     };
 
-    const days = Array.from(
-        { length: daysIn(parts.month, parts.year) },
-        (_, index) => pad(index + 1),
-    );
     const months = Array.from({ length: 12 }, (_, index) => pad(index + 1));
     const years = Array.from({ length: fromYear - toYear + 1 }, (_, index) =>
         String(fromYear - index),
@@ -98,7 +91,7 @@ export function DatePartsInput({
 
     return (
         <div className="grid grid-cols-3 gap-2">
-            {choice('day', days, id)}
+            {choice('day', DAYS, id)}
             {choice('month', months, `${id}_month`)}
             {choice('year', years, `${id}_year`)}
         </div>

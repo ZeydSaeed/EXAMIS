@@ -167,6 +167,15 @@ test('the phone number is typed in, normalised and checked', function () {
     expect(Application::query()->sole()->phone)->toBe('07701234567');
 });
 
+test('a birth date that does not exist is refused, though every month offers 31 days', function (string $date) {
+    ExamPeriod::factory()->create();
+
+    $this->post(route('apply.specialization.store'), studentEntry(['birth_date' => $date]))
+        ->assertSessionHasErrors('birth_date');
+
+    expect(Application::query()->count())->toBe(0);
+})->with(['2006-02-31', '2006-02-29', '2006-04-31']);
+
 test('a written place of birth is required with other and dropped otherwise', function () {
     ExamPeriod::factory()->create();
 
