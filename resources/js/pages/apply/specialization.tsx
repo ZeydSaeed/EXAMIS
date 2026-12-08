@@ -3,25 +3,20 @@ import { CheckCircle2, Save } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { ApplyHeader } from '@/components/examis/apply-header';
 import { BrandBackdrop } from '@/components/examis/brand-backdrop';
-import { DatePartsInput } from '@/components/examis/date-parts-input';
-import { describedBy, Field, selectClassName } from '@/components/examis/field';
+import {
+    EMPTY_STUDENT,
+    StudentEntryFields,
+} from '@/components/examis/student-entry-fields';
+import type { EntryBranch } from '@/components/examis/student-entry-fields';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTrans } from '@/hooks/use-trans';
-import { cn } from '@/lib/utils';
 import apply from '@/routes/apply';
 import type { ReferenceOption } from '@/types';
 
-type Branch = {
-    code: string;
-    name: string;
-    specializations: { code: string; name: string }[];
-};
-
 type Props = {
     period: { name: string; academic_year: string } | null;
-    branches: Branch[];
+    branches: EntryBranch[];
     selected: { branch_code: string | null; category_code: string | null };
     options: { governorates: ReferenceOption[] };
     saved: {
@@ -30,38 +25,6 @@ type Props = {
         name: string | null;
     } | null;
 };
-
-/** A place of birth outside the governorate list. */
-const OTHER_CODE = 'OTHER';
-
-/** One student's details; emptied after each save. */
-const EMPTY_STUDENT = {
-    student_name: '',
-    father_name: '',
-    grandfather_name: '',
-    great_grandfather_name: '',
-    mother_first_name: '',
-    mother_father_name: '',
-    mother_grandfather_name: '',
-    birth_date: null as string | null,
-    birth_place_code: '',
-    birth_place_other: '',
-    gender: '',
-    school_name: '',
-    phone: '',
-};
-
-type StudentField = Exclude<keyof typeof EMPTY_STUDENT, 'birth_date'>;
-
-const NAME_FIELDS: StudentField[] = [
-    'student_name',
-    'father_name',
-    'grandfather_name',
-    'great_grandfather_name',
-    'mother_first_name',
-    'mother_father_name',
-    'mother_grandfather_name',
-];
 
 /**
  * Student data entry, open to anyone and on one page: the branch and
@@ -76,17 +39,14 @@ export default function StudentEntry({
     options,
     saved,
 }: Props) {
-    const { t, locale } = useTrans();
+    const { t } = useTrans();
     const form = useForm({
         branch_code: selected.branch_code ?? '',
         category_code: selected.category_code ?? '',
         ...EMPTY_STUDENT,
     });
 
-    const branch = branches.find((item) => item.code === form.data.branch_code);
     const canEnter = period !== null && branches.length > 0;
-    const optionName = (option: ReferenceOption) =>
-        locale === 'en' ? option.name_en : option.name_ar;
 
     const save = (event: FormEvent) => {
         event.preventDefault();
@@ -104,40 +64,6 @@ export default function StudentEntry({
             },
         });
     };
-
-    const input = (
-        field: StudentField,
-        props: Partial<React.ComponentProps<typeof Input>> = {},
-    ) => (
-        <Input
-            id={field}
-            name={field}
-            value={form.data[field]}
-            onChange={(event) =>
-                form.setData(
-                    field,
-                    NAME_FIELDS.includes(field)
-                        ? event.target.value.trimStart()
-                        : event.target.value,
-                )
-            }
-            aria-invalid={form.errors[field] ? true : undefined}
-            aria-describedby={describedBy(field, undefined, form.errors[field])}
-            {...props}
-        />
-    );
-
-    const nameField = (field: StudentField) => (
-        <Field
-            key={field}
-            id={field}
-            label={t(`fields.${field}`)}
-            error={form.errors[field]}
-            required
-        >
-            {input(field, { lang: 'ar', dir: 'rtl' })}
-        </Field>
-    );
 
     return (
         <>
@@ -207,251 +133,12 @@ export default function StudentEntry({
                             noValidate
                             className="space-y-6"
                         >
-                            <section
-                                aria-label={t('apply.your_choice')}
-                                className="grid gap-5 rounded-3xl border border-white/60 bg-white/75 p-5 shadow-[var(--examis-navy)]/5 shadow-xl backdrop-blur-md sm:grid-cols-2 sm:p-6 dark:border-white/10 dark:bg-white/5"
-                            >
-                                <Field
-                                    id="branch_code"
-                                    label={t('apply.branch')}
-                                    error={form.errors.branch_code}
-                                    required
-                                >
-                                    <select
-                                        id="branch_code"
-                                        className={cn(selectClassName, 'h-11')}
-                                        value={form.data.branch_code}
-                                        onChange={(event) =>
-                                            form.setData((data) => ({
-                                                ...data,
-                                                branch_code: event.target.value,
-                                                category_code: '',
-                                            }))
-                                        }
-                                        aria-invalid={
-                                            form.errors.branch_code
-                                                ? true
-                                                : undefined
-                                        }
-                                        data-test="branch-select"
-                                    >
-                                        <option value="">
-                                            {t('apply.choose_branch')}
-                                        </option>
-                                        {branches.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.code}
-                                            >
-                                                {item.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </Field>
-                                <Field
-                                    id="category_code"
-                                    label={t('apply.specialization')}
-                                    error={form.errors.category_code}
-                                    required
-                                >
-                                    <select
-                                        id="category_code"
-                                        className={cn(selectClassName, 'h-11')}
-                                        value={form.data.category_code}
-                                        disabled={!branch}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'category_code',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={
-                                            form.errors.category_code
-                                                ? true
-                                                : undefined
-                                        }
-                                        data-test="specialization-select"
-                                    >
-                                        <option value="">
-                                            {branch
-                                                ? t(
-                                                      'apply.choose_specialization',
-                                                  )
-                                                : t(
-                                                      'apply.choose_branch_first',
-                                                  )}
-                                        </option>
-                                        {branch?.specializations.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.code}
-                                            >
-                                                {item.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </Field>
-                            </section>
-
-                            <section
-                                aria-label={t('applicant.steps.personal')}
-                                className="grid gap-5 rounded-3xl border border-white/60 bg-white/75 p-5 shadow-[var(--examis-navy)]/5 shadow-xl backdrop-blur-md sm:grid-cols-2 sm:p-6 dark:border-white/10 dark:bg-white/5"
-                            >
-                                {NAME_FIELDS.map(nameField)}
-                                <Field
-                                    id="birth_date"
-                                    label={t('fields.birth_date')}
-                                    error={form.errors.birth_date}
-                                    required
-                                >
-                                    {/* Years as the server allows: over 10, born after 1940. */}
-                                    <DatePartsInput
-                                        id="birth_date"
-                                        value={form.data.birth_date}
-                                        onChange={(value) =>
-                                            form.setData('birth_date', value)
-                                        }
-                                        fromYear={new Date().getFullYear() - 10}
-                                        toYear={1941}
-                                        invalid={!!form.errors.birth_date}
-                                        describedBy={describedBy(
-                                            'birth_date',
-                                            undefined,
-                                            form.errors.birth_date,
-                                        )}
-                                    />
-                                </Field>
-                                <Field
-                                    id="birth_place_code"
-                                    label={t('fields.birth_place')}
-                                    error={form.errors.birth_place_code}
-                                    required
-                                >
-                                    <select
-                                        id="birth_place_code"
-                                        name="birth_place_code"
-                                        className={selectClassName}
-                                        value={form.data.birth_place_code}
-                                        onChange={(event) =>
-                                            form.setData((data) => ({
-                                                ...data,
-                                                birth_place_code:
-                                                    event.target.value,
-                                                birth_place_other: '',
-                                            }))
-                                        }
-                                        aria-invalid={
-                                            form.errors.birth_place_code
-                                                ? true
-                                                : undefined
-                                        }
-                                        aria-describedby={describedBy(
-                                            'birth_place_code',
-                                            undefined,
-                                            form.errors.birth_place_code,
-                                        )}
-                                        data-test="birth-place"
-                                    >
-                                        <option value="">
-                                            {t('common.choose')}
-                                        </option>
-                                        {options.governorates.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.code}
-                                            >
-                                                {optionName(item)}
-                                            </option>
-                                        ))}
-                                        <option value={OTHER_CODE}>
-                                            {t(
-                                                'fields.birth_place_other_option',
-                                            )}
-                                        </option>
-                                    </select>
-                                </Field>
-                                {form.data.birth_place_code === OTHER_CODE && (
-                                    <Field
-                                        id="birth_place_other"
-                                        label={t('fields.birth_place_other')}
-                                        error={form.errors.birth_place_other}
-                                        required
-                                        className="sm:col-span-2"
-                                    >
-                                        {input('birth_place_other', {
-                                            autoFocus: true,
-                                        })}
-                                    </Field>
-                                )}
-                                <Field
-                                    id="gender"
-                                    label={t('fields.gender')}
-                                    error={form.errors.gender}
-                                    required
-                                >
-                                    <select
-                                        id="gender"
-                                        name="gender"
-                                        className={selectClassName}
-                                        value={form.data.gender}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'gender',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={
-                                            form.errors.gender
-                                                ? true
-                                                : undefined
-                                        }
-                                        aria-describedby={describedBy(
-                                            'gender',
-                                            undefined,
-                                            form.errors.gender,
-                                        )}
-                                    >
-                                        <option value="">
-                                            {t('common.choose')}
-                                        </option>
-                                        <option value="male">
-                                            {t('fields.male')}
-                                        </option>
-                                        <option value="female">
-                                            {t('fields.female')}
-                                        </option>
-                                    </select>
-                                </Field>
-                            </section>
-
-                            <section
-                                aria-label={t('applicant.steps.contact')}
-                                className="grid gap-5 rounded-3xl border border-white/60 bg-white/75 p-5 shadow-[var(--examis-navy)]/5 shadow-xl backdrop-blur-md sm:grid-cols-2 sm:p-6 dark:border-white/10 dark:bg-white/5"
-                            >
-                                <Field
-                                    id="school_name"
-                                    label={t('fields.school_name')}
-                                    error={form.errors.school_name}
-                                    required
-                                >
-                                    {input('school_name')}
-                                </Field>
-                                <Field
-                                    id="phone"
-                                    label={t('fields.phone')}
-                                    error={form.errors.phone}
-                                    required
-                                >
-                                    {input('phone', {
-                                        type: 'tel',
-                                        dir: 'ltr',
-                                        inputMode: 'tel',
-                                        autoComplete: 'off',
-                                        placeholder: '07XXXXXXXXX',
-                                        className: 'rtl:text-right',
-                                    })}
-                                </Field>
-                            </section>
+                            <StudentEntryFields
+                                form={form}
+                                branches={branches}
+                                governorates={options.governorates}
+                                sectionClassName="grid gap-5 rounded-3xl border border-white/60 bg-white/75 p-5 shadow-[var(--examis-navy)]/5 shadow-xl backdrop-blur-md sm:grid-cols-2 sm:p-6 dark:border-white/10 dark:bg-white/5"
+                            />
                         </form>
                     )}
                 </main>

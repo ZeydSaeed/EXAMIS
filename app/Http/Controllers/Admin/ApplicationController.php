@@ -59,6 +59,8 @@ class ApplicationController extends Controller
         }
 
         $canManage = $user->hasPermission(Permission::DatabaseManage);
+        // Every listed application is visible to the user, so the permission decides.
+        $canEdit = $user->hasPermission(Permission::ApplicationsEdit);
 
         $applications = Application::query()
             ->visibleToStaff($user)
@@ -74,7 +76,7 @@ class ApplicationController extends Controller
             ->orderBy('id')
             ->paginate((int) ($filters['per_page'] ?? self::PER_PAGE))
             ->withQueryString()
-            ->through(function (Application $application) use ($decide, $user, $referenceData, $tables, $canManage): array {
+            ->through(function (Application $application) use ($decide, $user, $referenceData, $tables, $canManage, $canEdit): array {
                 $decisions = $decide->options($application, $user);
 
                 return [
@@ -93,6 +95,7 @@ class ApplicationController extends Controller
                         'specialization' => $referenceData->name(ReferenceType::Category, $application->category_code),
                         'phone' => StudentIdentity::internationalPhone($application->phone),
                     ],
+                    'can_edit' => $canEdit,
                     // Delete goes through the database screen (database.manage).
                     'manage' => $canManage ? [
                         'student_key' => $tables->keyToken('users', ['id' => $application->user->id]),

@@ -53,6 +53,8 @@ Route::middleware(['auth:staff', 'can:admin.access'])
 
         Route::get('applications', [Admin\ApplicationController::class, 'index'])->name('applications.index');
         Route::get('applications/{application}', [Admin\ApplicationController::class, 'show'])->name('applications.show');
+        Route::get('applications/{application}/edit', [Admin\ApplicationDetailsController::class, 'edit'])->name('applications.edit');
+        Route::put('applications/{application}', [Admin\ApplicationDetailsController::class, 'update'])->name('applications.update');
         Route::get('applications/{application}/receipt', [Applicant\ApplicationReceiptController::class, 'show'])->name('applications.receipt');
         Route::post('applications/{application}/transition', [Admin\ApplicationTransitionController::class, 'store'])->name('applications.transition');
         Route::post('applications/{application}/decision', [Admin\ApplicationDecisionController::class, 'store'])->name('applications.decision');
