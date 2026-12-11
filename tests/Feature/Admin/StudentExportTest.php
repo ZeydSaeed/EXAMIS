@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ApplicationStatus;
+use App\Enums\Gender;
 use App\Enums\Role;
 use App\Models\Application;
 use App\Models\AuditEvent;
@@ -43,7 +44,7 @@ it('lists the requested columns in order and leaves drafts out', function () {
         'student_name' => 'أحمد', 'father_name' => 'محمد', 'grandfather_name' => 'علي', 'great_grandfather_name' => 'حسن',
         'mother_first_name' => 'زينب', 'mother_father_name' => 'مهدي', 'mother_grandfather_name' => 'كريم',
         'phone' => '07701234567', 'district' => 'حي الموظفين', 'mahalla' => '12', 'alley' => '3', 'house_number' => '7',
-        'school_name' => 'ثانوية كربلاء',
+        'school_name' => 'ثانوية كربلاء', 'gender' => Gender::Male,
     ]);
     Application::factory()->create(['status' => ApplicationStatus::Draft]);
 
@@ -51,18 +52,20 @@ it('lists the requested columns in order and leaves drafts out', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/student-export/index')
             ->where('columns.0', 'اسم الطالب')
-            ->where('columns.8', 'اسم جد الأم')
-            ->where('columns.15', 'رقم الموبايل')
-            ->where('columns.17', 'المحافظة')
-            ->where('columns.18', 'الحالة')
-            ->has('columns', 19)
+            ->where('columns.4', 'الجنس')
+            ->where('columns.9', 'اسم جد الأم')
+            ->where('columns.16', 'رقم الموبايل')
+            ->where('columns.18', 'المحافظة')
+            ->where('columns.19', 'الحالة')
+            ->has('columns', 20)
             ->where('students.total', 1)
             ->where('students.data.0.uuid', $application->uuid)
             ->where('students.data.0.cells.3', 'حسن')
-            ->where('students.data.0.cells.8', 'كريم')
-            ->where('students.data.0.cells.15', '07701234567')
-            ->where('students.data.0.cells.18', 'قيد التدقيق')
-            ->has('students.data.0.cells', 19));
+            ->where('students.data.0.cells.4', 'ذكر')
+            ->where('students.data.0.cells.9', 'كريم')
+            ->where('students.data.0.cells.16', '07701234567')
+            ->where('students.data.0.cells.19', 'قيد التدقيق')
+            ->has('students.data.0.cells', 20));
 });
 
 it('covers whole days of the chosen range as read in Iraq', function () {
@@ -98,7 +101,7 @@ it('rejects a range that ends before it starts', function () {
 });
 
 it('exports all the data to a workbook and audits it', function () {
-    submittedOn('2026-10-01 09:00', ['phone' => '07701234567', 'mother_grandfather_name' => 'كريم']);
+    submittedOn('2026-10-01 09:00', ['phone' => '07701234567', 'mother_grandfather_name' => 'كريم', 'gender' => Gender::Female]);
     submittedOn('2026-10-20 09:00');
 
     $response = $this->actingAs(staffWith(Role::Supervisor))->get(route('admin.student-export.download'))->assertOk();
@@ -109,13 +112,15 @@ it('exports all the data to a workbook and audits it', function () {
     $rows = workbookRows($response->streamedContent());
 
     expect($rows)->toHaveCount(3)
-        ->and($rows[0])->toHaveCount(20)
-        ->and($rows[0][19])->toBe('الحالة')
+        ->and($rows[0])->toHaveCount(21)
+        ->and($rows[0][20])->toBe('الحالة')
         ->and($rows[0][0])->toBe('ت')
         ->and($rows[0][1])->toBe('اسم الطالب')
         ->and($rows[1][0])->toBe('1')
-        ->and($rows[1][9])->toBe('كريم')
-        ->and($rows[1][16])->toBe('07701234567')
+        ->and($rows[0][5])->toBe('الجنس')
+        ->and($rows[1][5])->toBe('أنثى')
+        ->and($rows[1][10])->toBe('كريم')
+        ->and($rows[1][17])->toBe('07701234567')
         ->and($rows[2][0])->toBe('2')
         ->and(AuditEvent::query()->where('action', 'students.exported')->sole()->metadata['filters'])->toBe([]);
 });
@@ -138,7 +143,7 @@ it('names each status as staff filter by it', function (ApplicationStatus $statu
     submittedOn('2026-10-01 09:00', [], $status);
 
     $this->actingAs(staffWith(Role::Supervisor))->get(route('admin.student-export.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('students.data.0.cells.18', $label));
+        ->assertInertia(fn (Assert $page) => $page->where('students.data.0.cells.19', $label));
 })->with([
     'submitted' => [ApplicationStatus::Submitted, 'قيد التدقيق'],
     'resubmitted' => [ApplicationStatus::Resubmitted, 'قيد التدقيق'],
@@ -185,7 +190,7 @@ it('exports only the students of the chosen status and dates', function () {
 
     expect($rows)->toHaveCount(2)
         ->and($rows[1][1])->toBe('سجاد')
-        ->and($rows[1][19])->toBe('مرفوض')
+        ->and($rows[1][20])->toBe('مرفوض')
         ->and(AuditEvent::query()->where('action', 'students.exported')->sole()->metadata['filters'])
         ->toBe(['from' => '2026-10-10', 'status' => 'rejected']);
 });
