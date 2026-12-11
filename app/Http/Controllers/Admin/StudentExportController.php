@@ -194,7 +194,7 @@ class StudentExportController extends Controller
             $application->father_name,
             $application->grandfather_name,
             $application->great_grandfather_name,
-            $application->gender !== null ? __('applications.gender.'.$application->gender->value) : null,
+            $application->gender?->label(),
             $referenceData->name(ReferenceType::Branch, $application->branch_code),
             $referenceData->name(ReferenceType::Category, $application->category_code),
             $application->mother_first_name,
