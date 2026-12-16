@@ -11,6 +11,7 @@ import {
 import { NumberedPagination } from '@/components/examis/pagination';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { compactQuery, useListQuery } from '@/hooks/use-list-query';
 import { useTrans } from '@/hooks/use-trans';
 import admin from '@/routes/admin';
@@ -22,14 +23,19 @@ type Filters = {
     from?: string;
     to?: string;
     status?: string;
+    category?: string;
     per_page?: string | number;
 };
+
+type Option = { value: string; label: string };
 
 type Props = {
     columns: string[];
     students: Paginated<Row>;
     filters: Filters;
-    statuses: { value: string; label: string }[];
+    statuses: Option[];
+    specializations: Option[];
+    defaultTitle: string;
 };
 
 /** Long enough to finish typing a year by hand before the list reloads. */
@@ -40,11 +46,14 @@ export default function StudentExport({
     students,
     filters,
     statuses,
+    specializations,
+    defaultTitle,
 }: Props) {
     const { t } = useTrans();
     const { errors } = usePage().props;
     const [from, setFrom] = useState(filters.from ?? '');
     const [to, setTo] = useState(filters.to ?? '');
+    const [title, setTitle] = useState(defaultTitle);
 
     const { urlFor, visit, tableArea } = useListQuery({
         url: admin.studentExport.index.url,
@@ -87,6 +96,13 @@ export default function StudentExport({
                         onChange={(status) => visit({ status, page: 1 })}
                         className="max-w-none shrink-0"
                     />
+                    <HeaderFilter
+                        label={t('fields.category')}
+                        value={filters.category ?? ''}
+                        options={specializations}
+                        onChange={(category) => visit({ category, page: 1 })}
+                        className="max-w-64"
+                    />
                     <HeaderDateFilter
                         label={t('student_export.from')}
                         value={from}
@@ -107,26 +123,47 @@ export default function StudentExport({
                     <p className="text-sm text-muted-foreground tabular-nums">
                         {t('student_export.total', { count: students.total })}
                     </p>
-                    {/* Exports exactly what the list shows: every filter goes along. */}
-                    <Button asChild size="sm">
-                        <a
-                            href={admin.studentExport.download.url({
-                                query: compactQuery({
-                                    from: filters.from,
-                                    to: filters.to,
-                                    status: filters.status,
-                                }),
-                            })}
-                            data-test="export"
-                        >
-                            <Download aria-hidden />
-                            {t('student_export.export')}
-                        </a>
-                    </Button>
+                    <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                        <Input
+                            aria-label={t('student_export.title')}
+                            title={t('student_export.title')}
+                            value={title}
+                            maxLength={200}
+                            onChange={(event) => setTitle(event.target.value)}
+                            className="h-8 max-w-xl min-w-0 flex-1 text-sm"
+                            data-test="export-title"
+                        />
+                        {/* Exports exactly what the list shows: every filter goes along. */}
+                        <Button asChild size="sm" className="shrink-0">
+                            <a
+                                href={admin.studentExport.download.url({
+                                    query: compactQuery({
+                                        from: filters.from,
+                                        to: filters.to,
+                                        status: filters.status,
+                                        category: filters.category,
+                                        title:
+                                            title.trim() === defaultTitle
+                                                ? undefined
+                                                : title.trim(),
+                                    }),
+                                })}
+                                data-test="export"
+                            >
+                                <Download aria-hidden />
+                                {t('student_export.export')}
+                            </a>
+                        </Button>
+                    </div>
                 </div>
 
                 <InputError
-                    message={errors.to ?? errors.from ?? errors.status}
+                    message={
+                        errors.to ??
+                        errors.from ??
+                        errors.status ??
+                        errors.category
+                    }
                 />
 
                 <div ref={tableArea} className="min-h-0 flex-1">
