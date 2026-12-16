@@ -67,7 +67,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18
+        # The official image, mirrored on ECR Public: Docker Hub rate-limits GitHub runners.
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_DB: examis_testing
           POSTGRES_USER: examis
@@ -148,7 +149,8 @@ jobs:
     # playwright.config.ts runs the app against PostgreSQL examis_testing.
     services:
       postgres:
-        image: postgres:18
+        # The official image, mirrored on ECR Public: Docker Hub rate-limits GitHub runners.
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_DB: examis_testing
           POSTGRES_USER: examis
