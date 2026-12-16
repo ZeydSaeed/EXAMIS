@@ -16,11 +16,11 @@ test('a supervisor exports student information to Excel', async ({
 
     await staffPage.getByRole('link', { name: 'تصدير إلى إكسل' }).click();
     await expect(
-        staffPage.getByRole('columnheader', { name: 'اسم جد الأم' }),
+        staffPage.getByRole('columnheader', { name: 'الاسم الرباعي' }),
     ).toBeVisible();
     // Earlier specs send applications with the same answers.
     await expect(
-        staffPage.getByRole('cell', { name: 'جواد', exact: true }).first(),
+        staffPage.getByRole('cell', { name: /جواد/ }).first(),
     ).toBeVisible();
 
     // A range with no applications empties the list, and can still be left.
@@ -42,6 +42,19 @@ test('a supervisor exports student information to Excel', async ({
     await expect(staffPage.getByTestId('export')).toHaveAttribute(
         'href',
         /status=accepted/,
+    );
+
+    // So does the specialization filter, offered from the applications sent.
+    const specialization = staffPage.getByLabel('الاختصاص');
+    const code = await specialization
+        .locator('option')
+        .nth(1)
+        .getAttribute('value');
+    await specialization.selectOption(code ?? '');
+    await expect(staffPage).toHaveURL(/category=/);
+    await expect(staffPage.getByTestId('export')).toHaveAttribute(
+        'href',
+        /status=accepted.*category=|category=.*status=accepted/,
     );
 
     const download = staffPage.waitForEvent('download');

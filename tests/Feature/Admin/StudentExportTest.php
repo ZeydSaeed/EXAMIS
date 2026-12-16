@@ -2,9 +2,12 @@
 
 use App\Enums\ApplicationStatus;
 use App\Enums\Gender;
+use App\Enums\ReferenceType;
 use App\Enums\Role;
 use App\Models\Application;
 use App\Models\AuditEvent;
+use App\Models\ExamPeriod;
+use App\Models\ReferenceItem;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 use OpenSpout\Reader\XLSX\Reader;
@@ -51,21 +54,19 @@ it('lists the requested columns in order and leaves drafts out', function () {
     $this->actingAs(staffWith(Role::Supervisor))->get(route('admin.student-export.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/student-export/index')
-            ->where('columns.0', 'اسم الطالب')
-            ->where('columns.4', 'الجنس')
-            ->where('columns.9', 'اسم جد الأم')
-            ->where('columns.16', 'رقم الموبايل')
-            ->where('columns.18', 'المحافظة')
-            ->where('columns.19', 'الحالة')
-            ->has('columns', 20)
+            ->where('columns', [
+                'الاسم الرباعي', 'اسم الأم', 'التولد', 'محل الولادة', 'الجنس', 'الاختصاص', 'الفرع',
+                'الحي', 'رقم المحلة', 'رقم الزقاق', 'رقم الدار', 'رقم الموبايل', 'اسم آخر مدرسة كان فيها الطالب', 'المحافظة',
+                'الحالة',
+            ])
             ->where('students.total', 1)
             ->where('students.data.0.uuid', $application->uuid)
-            ->where('students.data.0.cells.3', 'حسن')
+            ->where('students.data.0.cells.0', 'أحمد محمد علي حسن')
+            ->where('students.data.0.cells.1', 'زينب مهدي كريم')
             ->where('students.data.0.cells.4', 'ذكر')
-            ->where('students.data.0.cells.9', 'كريم')
-            ->where('students.data.0.cells.16', '07701234567')
-            ->where('students.data.0.cells.19', 'قيد التدقيق')
-            ->has('students.data.0.cells', 20));
+            ->where('students.data.0.cells.11', '07701234567')
+            ->where('students.data.0.cells.14', 'قيد التدقيق')
+            ->has('students.data.0.cells', 15));
 });
 
 it('covers whole days of the chosen range as read in Iraq', function () {
@@ -100,8 +101,13 @@ it('rejects a range that ends before it starts', function () {
         ->assertSessionHasErrors('to');
 });
 
-it('exports all the data to a workbook and audits it', function () {
-    submittedOn('2026-10-01 09:00', ['phone' => '07701234567', 'mother_grandfather_name' => 'كريم', 'gender' => Gender::Female]);
+it('exports all the data under a title row, without the status, and audits it', function () {
+    ExamPeriod::factory()->create(['academic_year' => '2026-2027']);
+    submittedOn('2026-10-01 09:00', [
+        'student_name' => 'زهراء', 'father_name' => 'محمد', 'grandfather_name' => 'علي', 'great_grandfather_name' => 'حسن',
+        'mother_first_name' => 'زينب', 'mother_father_name' => 'مهدي', 'mother_grandfather_name' => 'كريم',
+        'phone' => '07701234567', 'gender' => Gender::Female, 'birth_date' => '2005-03-09',
+    ]);
     submittedOn('2026-10-20 09:00');
 
     $response = $this->actingAs(staffWith(Role::Supervisor))->get(route('admin.student-export.download'))->assertOk();
@@ -111,17 +117,18 @@ it('exports all the data to a workbook and audits it', function () {
 
     $rows = workbookRows($response->streamedContent());
 
-    expect($rows)->toHaveCount(3)
-        ->and($rows[0])->toHaveCount(21)
-        ->and($rows[0][20])->toBe('الحالة')
-        ->and($rows[0][0])->toBe('ت')
-        ->and($rows[0][1])->toBe('اسم الطالب')
-        ->and($rows[1][0])->toBe('1')
-        ->and($rows[0][5])->toBe('الجنس')
-        ->and($rows[1][5])->toBe('أنثى')
-        ->and($rows[1][10])->toBe('كريم')
-        ->and($rows[1][17])->toBe('07701234567')
-        ->and($rows[2][0])->toBe('2')
+    expect($rows)->toHaveCount(4)
+        ->and($rows[0][0])->toBe('أسماء الطلبة المقبولين للامتحانات التمهيدية للعام الدراسي (2026-2027) الوجبة الأولى')
+        ->and(array_slice($rows[1], 0, 7))->toBe(['ت', 'الاسم الرباعي', 'اسم الأم', 'التولد', 'محل الولادة', 'الجنس', 'الاختصاص'])
+        ->and($rows[1])->toHaveCount(15)
+        ->and($rows[1])->not->toContain('الحالة')
+        ->and($rows[2][0])->toBe('1')
+        ->and($rows[2][1])->toBe('زهراء محمد علي حسن')
+        ->and($rows[2][2])->toBe('زينب مهدي كريم')
+        ->and($rows[2][3])->toBe('2005-03-09')
+        ->and($rows[2][5])->toBe('أنثى')
+        ->and($rows[2][12])->toBe('07701234567')
+        ->and($rows[3][0])->toBe('2')
         ->and(AuditEvent::query()->where('action', 'students.exported')->sole()->metadata['filters'])->toBe([]);
 });
 
@@ -134,7 +141,7 @@ it('exports only the chosen range and audits it', function () {
         ->assertOk()
         ->streamedContent();
 
-    expect(workbookRows($content))->toHaveCount(2)
+    expect(workbookRows($content))->toHaveCount(3)
         ->and(AuditEvent::query()->where('action', 'students.exported')->sole()->metadata['filters'])
         ->toBe(['from' => '2026-10-10', 'to' => '2026-10-31']);
 });
@@ -143,7 +150,7 @@ it('names each status as staff filter by it', function (ApplicationStatus $statu
     submittedOn('2026-10-01 09:00', [], $status);
 
     $this->actingAs(staffWith(Role::Supervisor))->get(route('admin.student-export.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('students.data.0.cells.19', $label));
+        ->assertInertia(fn (Assert $page) => $page->where('students.data.0.cells.14', $label));
 })->with([
     'submitted' => [ApplicationStatus::Submitted, 'قيد التدقيق'],
     'resubmitted' => [ApplicationStatus::Resubmitted, 'قيد التدقيق'],
@@ -188,11 +195,42 @@ it('exports only the students of the chosen status and dates', function () {
         ->assertOk()
         ->streamedContent());
 
-    expect($rows)->toHaveCount(2)
-        ->and($rows[1][1])->toBe('سجاد')
-        ->and($rows[1][20])->toBe('مرفوض')
+    expect($rows)->toHaveCount(3)
+        ->and($rows[2][1])->toStartWith('سجاد ')
         ->and(AuditEvent::query()->where('action', 'students.exported')->sole()->metadata['filters'])
         ->toBe(['from' => '2026-10-10', 'status' => 'rejected']);
+});
+
+it('offers the specializations students applied for and filters the list and the file by one', function () {
+    ReferenceItem::factory()->create(['type' => ReferenceType::Category, 'code' => 'CMP_MNT', 'name_ar' => 'تجميع وصيانة الحاسوب']);
+    ReferenceItem::factory()->create(['type' => ReferenceType::Category, 'code' => 'IND_ELC', 'name_ar' => 'كهرباء']);
+    ReferenceItem::factory()->create(['type' => ReferenceType::Category, 'code' => 'UNUSED', 'name_ar' => 'غير مستخدم']);
+    $computer = submittedOn('2026-10-01 09:00', ['category_code' => 'CMP_MNT', 'student_name' => 'حيدر']);
+    submittedOn('2026-10-02 09:00', ['category_code' => 'IND_ELC']);
+    $staff = staffWith(Role::Supervisor);
+
+    $this->actingAs($staff)->get(route('admin.student-export.index', ['category' => 'CMP_MNT']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('specializations', [
+                ['value' => 'CMP_MNT', 'label' => 'تجميع وصيانة الحاسوب'],
+                ['value' => 'IND_ELC', 'label' => 'كهرباء'],
+            ])
+            ->where('filters.category', 'CMP_MNT')
+            ->where('students.total', 1)
+            ->where('students.data.0.uuid', $computer->uuid)
+            ->where('students.data.0.cells.5', 'تجميع وصيانة الحاسوب'));
+
+    $rows = workbookRows($this->actingAs($staff)
+        ->get(route('admin.student-export.download', ['category' => 'CMP_MNT', 'title' => 'طلبة الحاسوب']))
+        ->assertOk()
+        ->streamedContent());
+
+    expect($rows)->toHaveCount(3)
+        ->and($rows[0][0])->toBe('طلبة الحاسوب')
+        ->and($rows[2][1])->toStartWith('حيدر ')
+        ->and($rows[2][6])->toBe('تجميع وصيانة الحاسوب')
+        ->and(AuditEvent::query()->where('action', 'students.exported')->sole()->metadata['filters'])
+        ->toBe(['category' => 'CMP_MNT']);
 });
 
 it('rejects a status it does not offer', function (string $status) {

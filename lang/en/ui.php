@@ -516,6 +516,10 @@ return [
     ],
 
     'student_export' => [
+        'full_name' => 'Full name',
+        'mother_name' => "Mother's name",
+        'title' => 'File title',
+        'default_title' => 'Students accepted for the preparatory examinations, academic year (:year), first batch',
         'mobile' => 'Mobile number',
         'sheet' => 'Student information',
         'from' => 'From date',
