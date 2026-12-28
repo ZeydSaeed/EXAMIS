@@ -1,31 +1,20 @@
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import { Eye, Inbox, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { Eye, Inbox, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/examis/confirm-dialog';
 import { DataTableFrame } from '@/components/examis/data-table-frame';
 import { EmptyState } from '@/components/examis/empty-state';
-import {
-    Field,
-    selectClassName,
-    textareaClassName,
-} from '@/components/examis/field';
+import { Field } from '@/components/examis/field';
 import { Highlight } from '@/components/examis/highlight';
-import {
-    HeaderFilter,
-    HeaderFilterChip,
-    ListHeader,
-} from '@/components/examis/list-header';
+import { ListHeader } from '@/components/examis/list-header';
 import { NumberedPagination } from '@/components/examis/pagination';
-import { SendMessageDialog } from '@/components/examis/send-message-dialog';
 import { StatusBadge, statusSurface } from '@/components/examis/status-badge';
-import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useListQuery } from '@/hooks/use-list-query';
 import { useTrans } from '@/hooks/use-trans';
-import { composeMessage, gapCount } from '@/lib/decision-message';
-import type { MessageContact } from '@/lib/decision-message';
 import { cn } from '@/lib/utils';
 import admin from '@/routes/admin';
 import type { ApplicationStatus, Paginated } from '@/types';
@@ -37,8 +26,6 @@ type Row = {
     status: ApplicationStatus;
     status_label: string;
     phone: string | null;
-    decisions: { value: string; label: string; requires_reason: boolean }[];
-    contact: MessageContact | null;
     /** Administrators and supervisors correct the student's details. */
     can_edit: boolean;
     /** Only for staff who may edit the database. */
@@ -47,10 +34,6 @@ type Row = {
         confirm: string;
     } | null;
 };
-
-type Template = { id: number; title: string; status: string; body: string };
-
-type SentMessage = { text: string; phone: string | null };
 
 type Filters = {
     status?: string;
@@ -62,238 +45,56 @@ type Filters = {
 
 type Props = {
     applications: Paginated<Row>;
-    templates: Template[];
+    /** The statuses this staff member may set; empty for read-only staff. */
+    decisions: StatusDecision[];
     filters: Filters;
     periods: { id: number; name: string }[];
     statuses: { value: ApplicationStatus; label: string }[];
 };
 
+type StatusDecision = { value: ApplicationStatus; label: string };
+
 /**
- * The status of one application, changed in place. The server offers only
- * what this staff member may do now; with nothing to offer it is just a label.
- * Choosing a status opens its ready-made messages; the gaps are filled here
- * and the finished text is what the student receives.
+ * One button for each status this staff member may set. A click sets it on
+ * every ticked row at once, without a confirmation (the owner's choice).
  */
-function StatusCell({
-    row,
-    templates,
-    onDecided,
+function StatusToolbar({
+    decisions,
+    disabled,
+    onDecide,
+    className,
 }: {
-    row: Row;
-    templates: Template[];
-    onDecided: (message: SentMessage) => void;
+    decisions: StatusDecision[];
+    disabled: boolean;
+    onDecide: (target: ApplicationStatus) => void;
+    className?: string;
 }) {
     const { t } = useTrans();
-    const [chosen, setChosen] = useState<Row['decisions'][number] | null>(null);
-    const [templateId, setTemplateId] = useState('');
-    const [gaps, setGaps] = useState<string[]>([]);
-    const form = useForm({ target: '', reason: '' });
-
-    if (row.decisions.length === 0 || row.contact === null) {
-        return (
-            <StatusBadge
-                status={row.status}
-                label={row.status_label}
-                variant="plain"
-            />
-        );
-    }
-
-    const contact = row.contact;
-    const available = templates.filter(
-        (template) => template.status === chosen?.value,
-    );
-    const template = available.find((item) => String(item.id) === templateId);
-
-    const fill = (next: Template | undefined, values: string[]) =>
-        form.setData(
-            'reason',
-            next ? composeMessage(next.body, contact, values) : '',
-        );
-
-    const choose = (decision: Row['decisions'][number]) => {
-        const first = templates.find((item) => item.status === decision.value);
-        const empty = Array<string>(first ? gapCount(first.body) : 0).fill('');
-
-        form.clearErrors();
-        form.setData({
-            target: decision.value,
-            reason: first ? composeMessage(first.body, contact, empty) : '',
-        });
-        setTemplateId(first ? String(first.id) : '');
-        setGaps(empty);
-        setChosen(decision);
-    };
 
     return (
-        <>
-            <select
-                aria-label={`${t('applications.status')}: ${row.full_name_ar ?? ''}`}
-                className={cn(selectClassName, 'h-8 w-48 text-center text-sm')}
-                value={row.status}
-                data-test={`status-${row.student_number}`}
-                onChange={(event) => {
-                    const decision = row.decisions.find(
-                        (item) => item.value === event.target.value,
-                    );
-
-                    if (decision) {
-                        choose(decision);
-                    }
-                }}
-            >
-                <option value={row.status} disabled>
-                    {row.status_label}
-                </option>
-                {row.decisions.map((decision) => (
-                    <option key={decision.value} value={decision.value}>
-                        {decision.label}
-                    </option>
-                ))}
-            </select>
-
-            <ConfirmDialog
-                title={chosen?.label ?? ''}
-                description={t('admin.decision_confirm', {
-                    name: row.full_name_ar ?? '',
-                })}
-                confirmLabel={chosen?.label ?? ''}
-                destructive={chosen?.value === 'rejected'}
-                open={chosen !== null}
-                onOpenChange={(open) => !open && setChosen(null)}
-                processing={form.processing}
-                onConfirm={() =>
-                    form.post(admin.applications.decision.url(row.uuid), {
-                        preserveScroll: true,
-                        preserveState: true,
-                        onSuccess: () => {
-                            setChosen(null);
-
-                            if (form.data.reason.trim() !== '') {
-                                onDecided({
-                                    text: form.data.reason,
-                                    phone: contact.phone,
-                                });
-                            }
-                        },
-                    })
-                }
-                body={
-                    <div className="grid max-h-[55svh] gap-3 overflow-y-auto px-1 pb-1 text-start">
-                        {available.length > 0 && (
-                            <Field
-                                id={`template-${row.uuid}`}
-                                label={t('admin.message_template')}
-                            >
-                                <select
-                                    id={`template-${row.uuid}`}
-                                    className={selectClassName}
-                                    value={templateId}
-                                    data-test="message-template"
-                                    onChange={(event) => {
-                                        const next = available.find(
-                                            (item) =>
-                                                String(item.id) ===
-                                                event.target.value,
-                                        );
-                                        const empty = Array<string>(
-                                            next ? gapCount(next.body) : 0,
-                                        ).fill('');
-
-                                        setTemplateId(event.target.value);
-                                        setGaps(empty);
-                                        fill(next, empty);
-                                    }}
-                                >
-                                    <option value="">
-                                        {t('admin.no_template')}
-                                    </option>
-                                    {available.map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                            {item.title}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Field>
-                        )}
-
-                        {gaps.map((gap, index) => (
-                            <Field
-                                key={index}
-                                id={`gap-${row.uuid}-${index}`}
-                                label={t('admin.gap_label', {
-                                    number: index + 1,
-                                })}
-                            >
-                                <Input
-                                    id={`gap-${row.uuid}-${index}`}
-                                    value={gap}
-                                    data-test={`gap-${index}`}
-                                    onChange={(event) => {
-                                        const values = gaps.map(
-                                            (current, position) =>
-                                                position === index
-                                                    ? event.target.value
-                                                    : current,
-                                        );
-
-                                        setGaps(values);
-                                        fill(template, values);
-                                    }}
-                                />
-                            </Field>
-                        ))}
-
-                        {template &&
-                            gaps.length > 0 &&
-                            chosen?.value === 'requires_correction' && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="w-fit"
-                                    data-test="add-gap"
-                                    onClick={() => {
-                                        setGaps([...gaps, '']);
-                                    }}
-                                >
-                                    <Plus aria-hidden />
-                                    {t('admin.add_gap')}
-                                </Button>
-                            )}
-
-                        <Field
-                            id={`reason-${row.uuid}`}
-                            label={t('admin.decision_message')}
-                        >
-                            <textarea
-                                id={`reason-${row.uuid}`}
-                                className={textareaClassName}
-                                rows={8}
-                                maxLength={2000}
-                                required={chosen?.requires_reason}
-                                value={form.data.reason}
-                                onChange={(event) =>
-                                    form.setData('reason', event.target.value)
-                                }
-                            />
-                        </Field>
-                        <InputError
-                            message={
-                                form.errors.reason ??
-                                (
-                                    form.errors as Record<
-                                        string,
-                                        string | undefined
-                                    >
-                                ).status ??
-                                form.errors.target
-                            }
-                        />
-                    </div>
-                }
-            />
-        </>
+        <div
+            role="toolbar"
+            aria-label={t('admin.set_status')}
+            title={disabled ? t('admin.select_rows_first') : undefined}
+            className={cn('items-center gap-1', className)}
+        >
+            {decisions.map((decision) => (
+                <button
+                    key={decision.value}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onDecide(decision.value)}
+                    data-test={`set-status-${decision.value}`}
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border bg-background px-1.5 shadow-sm transition-opacity outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    <StatusBadge
+                        status={decision.value}
+                        label={decision.label}
+                        variant="plain"
+                    />
+                </button>
+            ))}
+        </div>
     );
 }
 
@@ -371,15 +172,89 @@ function DeleteStudentDialog({
 
 export default function AdminApplications({
     applications,
-    templates,
+    decisions,
     filters,
     periods,
     statuses,
 }: Props) {
     const { t } = useTrans();
-    // Held here: a decision can take the row out of a filtered list.
-    const [sent, setSent] = useState<SentMessage | null>(null);
     const [deleting, setDeleting] = useState<Row | null>(null);
+    const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+    const [selectionPage, setSelectionPage] = useState(
+        applications.current_page,
+    );
+    const [deciding, setDeciding] = useState(false);
+    const canDecide = decisions.length > 0;
+
+    // Nothing stays ticked out of sight: another page starts with no selection,
+    // and rows a search took off the list do not count.
+    if (selectionPage !== applications.current_page) {
+        setSelectionPage(applications.current_page);
+        setSelection(new Set());
+    }
+
+    const selected = applications.data
+        .map((row) => row.uuid)
+        .filter((uuid) => selection.has(uuid));
+    const allSelected =
+        selected.length > 0 && selected.length === applications.data.length;
+
+    const toggle = (uuid: string, checked: boolean) => {
+        const next = new Set(selected);
+
+        if (checked) {
+            next.add(uuid);
+        } else {
+            next.delete(uuid);
+        }
+
+        setSelection(next);
+    };
+
+    const decide = (target: ApplicationStatus) =>
+        router.post(
+            admin.applications.decisions.url(),
+            { target, applications: selected },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setDeciding(true),
+                onFinish: () => setDeciding(false),
+                onError: (errors) => toast.error(Object.values(errors)[0]),
+                onSuccess: ({ flash }) => {
+                    const result = flash.decision;
+
+                    // Rows ticked while this was saving stay ticked.
+                    setSelection(
+                        (current) =>
+                            new Set(
+                                [...current].filter(
+                                    (uuid) => !selected.includes(uuid),
+                                ),
+                            ),
+                    );
+
+                    if (result && result.changed > 0) {
+                        toast.success(
+                            t('admin.decision_saved', {
+                                status: result.status,
+                                count: result.changed,
+                            }),
+                        );
+                    }
+
+                    if (result && result.unchanged > 0) {
+                        toast.warning(
+                            t('admin.decision_unchanged', {
+                                status: result.status,
+                                count: result.unchanged,
+                            }),
+                        );
+                    }
+                },
+            },
+        );
+
     const showActions = applications.data.some(
         (row) => row.can_edit || row.manage !== null,
     );
@@ -395,27 +270,33 @@ export default function AdminApplications({
         ],
     });
 
-    const assignedLabel =
-        filters.assigned === 'me'
-            ? t('admin.assigned_to_me')
-            : filters.assigned === 'unassigned'
-              ? t('admin.unassigned')
-              : null;
-    const periodLabel = filters.period
-        ? periods.find((period) => String(period.id) === String(filters.period))
-              ?.name
-        : null;
+    // Links from the dashboard and the cycles page open the list filtered.
+    const statusLabel = statuses.find(
+        (status) => status.value === filters.status,
+    )?.label;
+    const periodLabel = periods.find(
+        (period) => String(period.id) === String(filters.period),
+    )?.name;
+    const activeFilters = [
+        {
+            name: 'status',
+            label: statusLabel && `${t('applications.status')}: ${statusLabel}`,
+        },
+        {
+            name: 'assigned',
+            label:
+                filters.assigned === 'me'
+                    ? t('admin.assigned_to_me')
+                    : filters.assigned === 'unassigned'
+                      ? t('admin.unassigned')
+                      : undefined,
+        },
+        { name: 'period', label: periodLabel },
+    ].filter((filter) => filter.label);
 
     return (
         <>
             <Head title={t('nav.applications')} />
-
-            <SendMessageDialog
-                message={sent?.text ?? ''}
-                phone={sent?.phone ?? null}
-                open={sent !== null}
-                onOpenChange={(open) => !open && setSent(null)}
-            />
 
             <DeleteStudentDialog
                 row={deleting}
@@ -425,32 +306,54 @@ export default function AdminApplications({
             <ListHeader
                 search={search}
                 searchAutoFocus
+                compactSearch
+                searchSlot="end"
                 onSearchChange={setSearch}
                 onSearchSubmit={() => visit({ q: search.trim(), page: 1 })}
                 placeholder={t('admin.search_placeholder')}
             >
-                <HeaderFilter
-                    label={t('applications.status')}
-                    value={filters.status ?? ''}
-                    options={statuses}
-                    onChange={(status) => visit({ status, page: 1 })}
-                />
-                {assignedLabel && (
-                    <HeaderFilterChip
-                        label={assignedLabel}
-                        onRemove={() => visit({ assigned: '', page: 1 })}
-                    />
-                )}
-                {periodLabel && (
-                    <HeaderFilterChip
-                        label={periodLabel}
-                        onRemove={() => visit({ period: '', page: 1 })}
+                {canDecide && (
+                    <StatusToolbar
+                        decisions={decisions}
+                        disabled={selected.length === 0 || deciding}
+                        onDecide={decide}
+                        className="hidden xl:flex"
                     />
                 )}
             </ListHeader>
 
             <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3 p-4 sm:p-6">
                 <h1 className="sr-only">{t('nav.applications')}</h1>
+
+                {canDecide && (
+                    <StatusToolbar
+                        decisions={decisions}
+                        disabled={selected.length === 0 || deciding}
+                        onDecide={decide}
+                        className="flex flex-wrap xl:hidden"
+                    />
+                )}
+
+                {activeFilters.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {activeFilters.map((filter) => (
+                            <Button
+                                key={filter.name}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 rounded-full text-xs"
+                                onClick={() =>
+                                    visit({ [filter.name]: '', page: 1 })
+                                }
+                                aria-label={`${t('admin.remove_filter')}: ${filter.label}`}
+                            >
+                                {filter.label}
+                                <X aria-hidden />
+                            </Button>
+                        ))}
+                    </div>
+                )}
 
                 <div ref={tableArea} className="min-h-0 flex-1">
                     {applications.data.length === 0 ? (
@@ -466,6 +369,44 @@ export default function AdminApplications({
                                 </caption>
                                 <thead>
                                     <tr>
+                                        {canDecide && (
+                                            <th
+                                                scope="col"
+                                                className="w-10 text-center!"
+                                            >
+                                                <Checkbox
+                                                    className="size-5 border-white/70 bg-white/10 align-middle"
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : selected.length >
+                                                                0
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        setSelection(
+                                                            new Set(
+                                                                checked === true
+                                                                    ? applications.data.map(
+                                                                          (
+                                                                              row,
+                                                                          ) =>
+                                                                              row.uuid,
+                                                                      )
+                                                                    : [],
+                                                            ),
+                                                        )
+                                                    }
+                                                    aria-label={t(
+                                                        'admin.select_all',
+                                                    )}
+                                                    data-test="select-all"
+                                                />
+                                            </th>
+                                        )}
                                         <th
                                             scope="col"
                                             className="w-12 text-center!"
@@ -508,7 +449,43 @@ export default function AdminApplications({
                                 </thead>
                                 <tbody>
                                     {applications.data.map((row, index) => (
-                                        <tr key={row.uuid}>
+                                        <tr
+                                            key={row.uuid}
+                                            aria-selected={
+                                                canDecide
+                                                    ? selection.has(row.uuid)
+                                                    : undefined
+                                            }
+                                            className="aria-selected:bg-primary/10!"
+                                        >
+                                            {canDecide && (
+                                                <td className="text-center!">
+                                                    <Checkbox
+                                                        className="size-5 align-middle"
+                                                        checked={selection.has(
+                                                            row.uuid,
+                                                        )}
+                                                        onCheckedChange={(
+                                                            checked,
+                                                        ) =>
+                                                            toggle(
+                                                                row.uuid,
+                                                                checked ===
+                                                                    true,
+                                                            )
+                                                        }
+                                                        aria-label={t(
+                                                            'admin.select_row',
+                                                            {
+                                                                name:
+                                                                    row.full_name_ar ??
+                                                                    '',
+                                                            },
+                                                        )}
+                                                        data-test={`select-${row.student_number}`}
+                                                    />
+                                                </td>
+                                            )}
                                             <td className="text-center! text-muted-foreground tabular-nums">
                                                 {(applications.from ?? 1) +
                                                     index}
@@ -546,11 +523,16 @@ export default function AdminApplications({
                                                     statusSurface(row.status),
                                                 )}
                                             >
-                                                <StatusCell
-                                                    row={row}
-                                                    templates={templates}
-                                                    onDecided={setSent}
-                                                />
+                                                <span
+                                                    data-test={`status-${row.student_number}`}
+                                                >
+                                                    <StatusBadge
+                                                        status={row.status}
+                                                        label={row.status_label}
+                                                        variant="plain"
+                                                        className="text-sm"
+                                                    />
+                                                </span>
                                             </td>
                                             <td
                                                 className="text-center! tabular-nums"

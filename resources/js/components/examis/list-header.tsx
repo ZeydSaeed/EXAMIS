@@ -23,6 +23,7 @@ export function ListHeader({
     onSearchSubmit,
     placeholder,
     compactSearch = false,
+    searchSlot = 'center',
     actions,
     children,
 }: {
@@ -34,6 +35,8 @@ export function ListHeader({
     searchAutoFocus?: boolean;
     /** Narrower search box, for pages with several header filters. */
     compactSearch?: boolean;
+    /** `end` leaves the room beside the title to a long row of controls. */
+    searchSlot?: 'center' | 'end';
     /** Page actions (e.g. "New cycle") for the end slot. */
     actions?: ReactNode;
     /** Filters for the start slot. */
@@ -59,7 +62,7 @@ export function ListHeader({
             {actions && <HeaderSlot name="end">{actions}</HeaderSlot>}
 
             {onSearchChange && (
-                <HeaderSlot name="center">
+                <HeaderSlot name={searchSlot}>
                     <form
                         onSubmit={submit}
                         role="search"
@@ -168,29 +171,6 @@ export function HeaderDateFilter({
                 className="h-8 cursor-pointer rounded-md border border-white/25 bg-white/10 px-2 text-sm text-white scheme-dark transition-colors outline-none hover:bg-white/15 focus-visible:border-white/60 focus-visible:ring-2 focus-visible:ring-white/30"
             />
         </label>
-    );
-}
-
-/** Removable chip for a filter that has no control in the header. */
-export function HeaderFilterChip({
-    label,
-    onRemove,
-}: {
-    label: string;
-    onRemove: () => void;
-}) {
-    const { t } = useTrans();
-
-    return (
-        <button
-            type="button"
-            onClick={onRemove}
-            className="hidden h-7 max-w-40 items-center gap-1 rounded-full bg-white/15 ps-2.5 pe-1.5 text-xs text-white hover:bg-white/25 lg:inline-flex"
-            aria-label={`${t('admin.remove_filter')}: ${label}`}
-        >
-            <span className="truncate">{label}</span>
-            <X className="size-3.5 shrink-0" aria-hidden />
-        </button>
     );
 }
 

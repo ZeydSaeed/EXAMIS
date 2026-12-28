@@ -28,6 +28,7 @@ Staff and students see five statuses: under review, accepted, rejected, requires
 
 - Transitions run only through `App\Actions\Applications\TransitionApplication`. It opens a transaction, locks the row (`SELECT … FOR UPDATE`), re-checks the transition against the **locked** state, writes the new status, appends an `application_events` row and an audit event, and sends notifications **after commit**.
 - `application_events` and `audit_events` are append-only. Models throw on update and delete. On PostgreSQL, a trigger rejects `UPDATE` and `DELETE`.
+- The applications list sets a status on the ticked rows in one click (`DecideApplication`), without a confirmation or a reason (owner's decision, 2026-12-28). Every other rule above still holds, and a row whose status does not allow the change is left as it is. Reasons stay mandatory on the application's own page.
 - Decisions are never edited in place. A wrong decision is corrected by **reopen**, which carries a mandatory reason and keeps the earlier decision event.
 - The owner may edit form data and documents only in `draft` or `requires_correction`.
 

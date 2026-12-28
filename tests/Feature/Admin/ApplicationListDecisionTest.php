@@ -16,9 +16,15 @@ function listedApplication(ApplicationStatus $status = ApplicationStatus::Submit
         ->create();
 }
 
-function decide(Application $application, string $target, ?string $reason = null)
+/**
+ * @param  Application|list<Application>  $applications
+ */
+function decide(Application|array $applications, string $target)
 {
-    return test()->post(route('admin.applications.decision', $application), ['target' => $target, 'reason' => $reason]);
+    return test()->post(route('admin.applications.decisions'), [
+        'target' => $target,
+        'applications' => collect(is_array($applications) ? $applications : [$applications])->pluck('uuid')->all(),
+    ]);
 }
 
 it('lists the student number and four-part name, without assignee or date', function () {
@@ -43,38 +49,81 @@ it('shows the mobile number of each student', function () {
         ->assertInertia(fn (Assert $page) => $page->where('applications.data.0.phone', '07701234567'));
 });
 
-it('offers the decisions to those who may take them', function () {
+it('offers each staff member the statuses they may set', function (Role $role, array $expected) {
     listedApplication();
 
-    $this->actingAs(staffWith(Role::Supervisor))
+    $this->actingAs(staffWith($role))
         ->get(route('admin.applications.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('applications.data.0.status_label', 'قيد التدقيق')
-            ->has('applications.data.0.decisions', 4)
-            ->where('applications.data.0.decisions.0.value', 'under_review')
-            ->where('applications.data.0.decisions.0.label', 'بدء التدقيق')
-            ->where('applications.data.0.decisions.0.requires_reason', false)
-            ->where('applications.data.0.decisions.1.value', 'accepted')
-            ->where('applications.data.0.decisions.1.requires_reason', false)
-            ->where('applications.data.0.decisions.2.value', 'rejected')
-            ->where('applications.data.0.decisions.2.requires_reason', true)
-            ->where('applications.data.0.decisions.3.value', 'requires_correction')
-            ->where('applications.data.0.decisions.3.requires_reason', true));
-});
+            ->where('decisions', $expected));
+})->with([
+    'supervisor' => [Role::Supervisor, [
+        ['value' => 'under_review', 'label' => 'قيد التدقيق'],
+        ['value' => 'accepted', 'label' => 'مقبول'],
+        ['value' => 'rejected', 'label' => 'مرفوض'],
+        ['value' => 'requires_correction', 'label' => 'وجود نقص بالمعاملة'],
+        ['value' => 'fees_paid', 'label' => 'تم دفع الرسوم (القبول النهائي)'],
+    ]],
+    'reviewer' => [Role::Reviewer, [
+        ['value' => 'under_review', 'label' => 'قيد التدقيق'],
+        ['value' => 'requires_correction', 'label' => 'وجود نقص بالمعاملة'],
+    ]],
+    'auditor' => [Role::Auditor, []],
+]);
 
-it('offers a reviewer only what a reviewer may do, and an auditor nothing', function () {
+it('sends no ready-made message or contact with the list', function () {
     listedApplication();
 
-    $this->actingAs(staffWith(Role::Reviewer))
+    $this->actingAs(staffWith(Role::Administrator))
         ->get(route('admin.applications.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('applications.data.0.decisions', 2)
-            ->where('applications.data.0.decisions.0.value', 'under_review')
-            ->where('applications.data.0.decisions.1.value', 'requires_correction'));
+            ->missing('templates')
+            ->missing('applications.data.0.contact'));
+});
 
-    $this->actingAs(staffWith(Role::Auditor))
-        ->get(route('admin.applications.index'))
-        ->assertInertia(fn (Assert $page) => $page->has('applications.data.0.decisions', 0));
+it('sets one status on every ticked application and no other', function () {
+    $ticked = Application::factory()->count(3)->submitted()->create();
+    $other = Application::factory()->submitted()->create();
+
+    $this->actingAs(staffWith(Role::Supervisor));
+
+    decide($ticked->all(), 'accepted')
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('decision', ['status' => 'مقبول', 'changed' => 3, 'unchanged' => 0]);
+
+    expect($ticked->map(fn (Application $application) => $application->fresh()->status)->unique()->all())->toBe([ApplicationStatus::Accepted])
+        ->and($other->fresh()->status)->toBe(ApplicationStatus::Submitted);
+});
+
+it('changes what it can and counts the rest', function () {
+    $review = Application::factory()->inStatus(ApplicationStatus::UnderReview)->create();
+    $accepted = Application::factory()->inStatus(ApplicationStatus::Accepted)->create();
+
+    $this->actingAs(staffWith(Role::Supervisor));
+
+    decide([$review, $accepted], 'fees_paid')
+        ->assertInertiaFlash('decision', ['status' => 'تم دفع الرسوم (القبول النهائي)', 'changed' => 1, 'unchanged' => 1]);
+
+    expect($review->fresh()->status)->toBe(ApplicationStatus::UnderReview)
+        ->and($accepted->fresh()->status)->toBe(ApplicationStatus::FeesPaid);
+});
+
+it('leaves an application the staff member cannot see alone', function () {
+    $application = Application::factory()->inStatus(ApplicationStatus::UnderReview)->create(['assigned_to' => staffWith(Role::Reviewer)->id]);
+
+    $this->actingAs(staffWith(Role::Reviewer));
+
+    decide($application, 'requires_correction')
+        ->assertInertiaFlash('decision', ['status' => 'وجود نقص بالمعاملة', 'changed' => 0, 'unchanged' => 1]);
+
+    expect($application->fresh()->status)->toBe(ApplicationStatus::UnderReview);
+});
+
+it('needs at least one application', function () {
+    $this->actingAs(staffWith(Role::Supervisor));
+
+    decide([], 'accepted')->assertSessionHasErrors('applications');
 });
 
 it('accepts a submitted application through the state machine', function () {
@@ -93,38 +142,29 @@ it('accepts a submitted application through the state machine', function () {
         ->and(AuditEvent::query()->where('action', 'application.accepted')->where('actor_id', $supervisor->id)->exists())->toBeTrue();
 });
 
-it('needs a reason to reject or to ask for what is missing', function (string $target) {
-    $application = listedApplication();
+it('sets every status without asking for a reason', function (ApplicationStatus $from, string $target) {
+    $application = listedApplication($from);
 
     $this->actingAs(staffWith(Role::Supervisor));
 
-    decide($application, $target)->assertSessionHasErrors('reason');
+    decide($application, $target)->assertSessionHasNoErrors();
 
-    expect($application->fresh()->status)->toBe(ApplicationStatus::Submitted);
-
-    decide($application, $target, 'الصورة غير واضحة')->assertSessionHasNoErrors();
-
-    expect($application->fresh()->status->value)->toBe($target);
-})->with(['rejected', 'requires_correction']);
-
-it('changes an earlier decision only with a reason', function () {
-    $application = listedApplication(ApplicationStatus::Accepted);
-
-    $this->actingAs(staffWith(Role::Supervisor));
-
-    decide($application, 'rejected')->assertSessionHasErrors('reason');
-    expect($application->fresh()->status)->toBe(ApplicationStatus::Accepted);
-
-    decide($application, 'rejected', 'خطأ في التدقيق')->assertSessionHasNoErrors();
-    expect($application->fresh()->status)->toBe(ApplicationStatus::Rejected);
-});
+    expect($application->fresh()->status->value)->toBe($target)
+        ->and(ApplicationEvent::query()->where('application_id', $application->id)->pluck('reason')->filter()->all())->toBe([]);
+})->with([
+    [ApplicationStatus::Submitted, 'rejected'],
+    [ApplicationStatus::Submitted, 'requires_correction'],
+    [ApplicationStatus::Accepted, 'rejected'],
+    [ApplicationStatus::Accepted, 'under_review'],
+    [ApplicationStatus::Accepted, 'fees_paid'],
+]);
 
 it('leaves applications waiting on the student or withdrawn alone', function (ApplicationStatus $status) {
     $application = listedApplication($status);
 
     $this->actingAs(staffWith(Role::Administrator));
 
-    decide($application, 'accepted', 'سبب')->assertSessionHasErrors();
+    decide($application, 'accepted')->assertInertiaFlash('decision', ['status' => 'مقبول', 'changed' => 0, 'unchanged' => 1]);
 
     expect($application->fresh()->status)->toBe($status);
 })->with([ApplicationStatus::RequiresCorrection, ApplicationStatus::Withdrawn]);
@@ -141,16 +181,6 @@ it('refuses a decision without the permission, and any other target', function (
     expect($application->fresh()->status)->toBe(ApplicationStatus::Submitted);
 });
 
-it('undoes the first step when the decision fails', function () {
-    $application = listedApplication();
-
-    $this->actingAs(staffWith(Role::Reviewer));
-    decide($application, 'accepted')->assertForbidden();
-
-    expect($application->fresh()->status)->toBe(ApplicationStatus::Submitted)
-        ->and(ApplicationEvent::query()->where('application_id', $application->id)->count())->toBe(0);
-});
-
 it('opens the student form from the list', function () {
     $application = listedApplication();
 
@@ -160,33 +190,6 @@ it('opens the student form from the list', function () {
 
     expect($response->headers->get('Content-Type'))->toContain('application/pdf')
         ->and($response->headers->get('Content-Disposition'))->toStartWith('inline');
-});
-
-it('confirms the fees of an accepted application with its message', function () {
-    $application = listedApplication(ApplicationStatus::Accepted);
-
-    $this->actingAs(staffWith(Role::Supervisor))
-        ->get(route('admin.applications.index'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('applications.data.0.decisions.0.label', 'إعادة إلى التدقيق')
-            ->where('applications.data.0.decisions.3.value', 'fees_paid')
-            ->where('applications.data.0.decisions.3.label', 'تم دفع الرسوم (القبول النهائي)')
-            ->where('applications.data.0.decisions.3.requires_reason', false));
-
-    decide($application, 'fees_paid', 'أصبحت مؤهلاً لأداء الامتحانات التمهيدية.')->assertSessionHasNoErrors();
-
-    expect($application->refresh()->status)->toBe(ApplicationStatus::FeesPaid)
-        ->and($application->events()->latest('id')->first()->reason)->toBe('أصبحت مؤهلاً لأداء الامتحانات التمهيدية.');
-});
-
-it('offers fees paid only after an acceptance', function () {
-    $application = listedApplication(ApplicationStatus::UnderReview);
-
-    $this->actingAs(staffWith(Role::Supervisor));
-
-    decide($application, 'fees_paid')->assertSessionHasErrors();
-
-    expect($application->refresh()->status)->toBe(ApplicationStatus::UnderReview);
 });
 
 it('counts the five staff statuses on the dashboard, sent applications as under review', function () {

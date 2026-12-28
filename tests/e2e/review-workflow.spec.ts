@@ -70,23 +70,25 @@ test('the header arrows move back and forward through page history', async ({
     await expect(page).toHaveURL(/\/admin\/applications/);
 });
 
-test('the applications list shows the agreed columns and decides in place', async ({
+test('the applications list sets a status on the ticked rows', async ({
     browser,
     page,
 }) => {
     test.setTimeout(180_000);
 
-    const studentNumber = await submitApplication(page);
+    const first = await submitApplication(page);
+    const second = await submitApplication(page);
 
-    const context = await browser.newContext();
+    const context = await browser.newContext({
+        viewport: { width: 1600, height: 900 },
+    });
     const staffPage = await context.newPage();
     await staffLogin(staffPage, 'supervisor');
-    await staffPage.goto(
-        `${staffURL}/admin/applications?status=submitted&per_page=100`,
-    );
+    await staffPage.goto(`${staffURL}/admin/applications?per_page=100`);
 
     const headers = await staffPage.locator('thead th').allTextContents();
     expect(headers.map((header) => header.trim())).toEqual([
+        '',
         'ت',
         'رقم الطالب',
         'اسم الطالب الرباعي',
@@ -101,8 +103,40 @@ test('the applications list shows the agreed columns and decides in place', asyn
         staffPage.getByTestId('edit-application').first(),
     ).toBeVisible();
 
+    // The status is text, and the buttons wait for a ticked row.
+    await expect(staffPage.locator('table select')).toHaveCount(0);
+    const setStatus = (status: string) =>
+        staffPage.getByTestId(`set-status-${status}`).filter({ visible: true });
+    await expect(setStatus('accepted')).toBeDisabled();
+
+    // Both rows change at once, with no form in between.
+    await staffPage.getByTestId(`select-${first}`).click();
+    await staffPage.getByTestId(`select-${second}`).click();
+    await setStatus('accepted').click();
+    await expect(staffPage.getByTestId(`status-${first}`)).toHaveText('مقبول');
+    await expect(staffPage.getByTestId(`status-${second}`)).toHaveText('مقبول');
+    await expect(staffPage.getByRole('dialog')).toHaveCount(0);
+
+    // One row only.
+    await staffPage.getByTestId(`select-${first}`).click();
+    await setStatus('fees_paid').click();
+    await expect(staffPage.getByTestId(`status-${first}`)).toHaveText(
+        'تم دفع الرسوم (القبول النهائي)',
+    );
+    await expect(staffPage.getByTestId(`status-${second}`)).toHaveText('مقبول');
+
+    // The header box ticks every row on the page, and clears them again.
+    await staffPage.getByTestId('select-all').click();
+    await expect(
+        staffPage.locator('tbody [role=checkbox][aria-checked=false]'),
+    ).toHaveCount(0);
+    await staffPage.getByTestId('select-all').click();
+    await expect(
+        staffPage.locator('tbody [role=checkbox][aria-checked=true]'),
+    ).toHaveCount(0);
+
     // The preview opens the student's form in its own tab.
-    const preview = staffPage.getByTestId(`preview-${studentNumber}`);
+    const preview = staffPage.getByTestId(`preview-${first}`);
     await expect(preview).toHaveAttribute('target', '_blank');
 
     const contentType = await preview.evaluate(
@@ -110,52 +144,4 @@ test('the applications list shows the agreed columns and decides in place', asyn
             (await fetch(link.href)).headers.get('content-type'),
     );
     expect(contentType).toContain('application/pdf');
-
-    const status = staffPage.getByTestId(`status-${studentNumber}`);
-    // A sent application shows as "under review"; staff may start the review
-    // or decide straight away.
-    await expect(status.locator('option')).toHaveText([
-        'قيد التدقيق',
-        'بدء التدقيق',
-        'مقبول',
-        'مرفوض',
-        'وجود نقص بالمعاملة',
-    ]);
-
-    // The ready-made message asks staff to fill in what is missing.
-    await status.selectOption('requires_correction');
-    const dialog = staffPage.getByRole('dialog');
-    await expect(dialog.locator('textarea')).toHaveValue(
-        new RegExp(`رقم الطالب: ${studentNumber}`),
-    );
-
-    await staffPage.getByTestId('confirm-action').click();
-    await expect(
-        staffPage.getByText('أكمل الفراغات في الرسالة قبل الإرسال.'),
-    ).toBeVisible();
-
-    await staffPage.getByTestId('gap-0').fill('صورة بطاقة السكن');
-
-    // More missing items than the template has room for keep the numbering.
-    await staffPage.getByTestId('gap-1').fill('شهادة الجنسية');
-    await staffPage.getByTestId('gap-2').fill('صورة شخصية');
-    await staffPage.getByTestId('add-gap').click();
-    await staffPage.getByTestId('gap-3').fill('البطاقة الموحدة');
-    await expect(dialog.locator('textarea')).toHaveValue(/4\. البطاقة الموحدة/);
-
-    await staffPage.getByTestId('confirm-action').click();
-
-    // Nothing is sent by the system: staff send it from their own WhatsApp.
-    const message = staffPage.getByTestId('decision-message');
-    await expect(message).toContainText('صورة بطاقة السكن');
-    await expect(message).not.toContainText('{فراغ}');
-    await expect(staffPage.getByTestId('whatsapp-link')).toHaveAttribute(
-        'href',
-        /^https:\/\/wa\.me\/964\d+\?text=/,
-    );
-
-    // The student's number, and a prompt as this account has none yet.
-    const numbers = staffPage.getByTestId('message-numbers');
-    await expect(numbers).toContainText('+964');
-    await expect(numbers).toContainText('لا يوجد رقم موبايل لحسابك');
 });
