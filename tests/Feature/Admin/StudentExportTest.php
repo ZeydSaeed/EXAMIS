@@ -161,7 +161,7 @@ it('names each status as staff filter by it', function (ApplicationStatus $statu
     'fees paid' => [ApplicationStatus::FeesPaid, 'تم دفع الرسوم (القبول النهائي)'],
 ]);
 
-it('offers four statuses, final acceptance first, and filters the list by one', function () {
+it('offers five statuses, final acceptance first, and filters the list by one', function () {
     submittedOn('2026-10-01 09:00', [], ApplicationStatus::Submitted);
     $accepted = submittedOn('2026-10-02 09:00', [], ApplicationStatus::Accepted);
     $feesPaid = submittedOn('2026-10-03 09:00', [], ApplicationStatus::FeesPaid);
@@ -174,6 +174,7 @@ it('offers four statuses, final acceptance first, and filters the list by one', 
                 ['value' => 'accepted', 'label' => 'مقبول'],
                 ['value' => 'rejected', 'label' => 'مرفوض'],
                 ['value' => 'requires_correction', 'label' => 'وجود نقص بالمعاملة'],
+                ['value' => 'under_review', 'label' => 'قيد التدقيق'],
             ])
             ->where('filters.status', 'accepted')
             ->where('students.total', 1)
@@ -183,6 +184,23 @@ it('offers four statuses, final acceptance first, and filters the list by one', 
         ->assertInertia(fn (Assert $page) => $page
             ->where('students.total', 1)
             ->where('students.data.0.uuid', $feesPaid->uuid));
+});
+
+it('lists and exports every application under review, opened by a reviewer or not', function () {
+    submittedOn('2026-10-01 09:00', [], ApplicationStatus::Submitted);
+    submittedOn('2026-10-02 09:00', [], ApplicationStatus::Resubmitted);
+    submittedOn('2026-10-03 09:00', [], ApplicationStatus::UnderReview);
+    submittedOn('2026-10-04 09:00', [], ApplicationStatus::Accepted);
+    $staff = staffWith(Role::Supervisor);
+
+    $this->actingAs($staff)->get(route('admin.student-export.index', ['status' => 'under_review']))
+        ->assertInertia(fn (Assert $page) => $page->where('students.total', 3));
+
+    // The title, the header and the three students.
+    expect(workbookRows($this->actingAs($staff)
+        ->get(route('admin.student-export.download', ['status' => 'under_review']))
+        ->assertOk()
+        ->streamedContent()))->toHaveCount(5);
 });
 
 it('exports only the students of the chosen status and dates', function () {
@@ -237,7 +255,7 @@ it('rejects a status it does not offer', function (string $status) {
     $this->actingAs(staffWith(Role::Supervisor))
         ->get(route('admin.student-export.index', ['status' => $status]))
         ->assertSessionHasErrors('status');
-})->with(['draft', 'submitted', 'under_review', 'pending']);
+})->with(['draft', 'submitted', 'pending']);
 
 it('keeps a value that looks like a formula as text', function () {
     submittedOn('2026-10-01 09:00', ['district' => '=HYPERLINK("http://evil")']);
