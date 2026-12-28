@@ -29,7 +29,7 @@ enum ApplicationStatus: string
             self::Draft->value => [self::Submitted, self::Withdrawn],
             self::Submitted->value => [self::UnderReview, self::Withdrawn],
             self::UnderReview->value => [self::RequiresCorrection, self::Accepted, self::Rejected],
-            self::RequiresCorrection->value => [self::Resubmitted, self::Withdrawn],
+            self::RequiresCorrection->value => [self::Resubmitted, self::Withdrawn, self::UnderReview],
             self::Resubmitted->value => [self::UnderReview],
             self::Accepted->value => [self::UnderReview, self::FeesPaid],
             self::Rejected->value => [self::UnderReview],
@@ -46,7 +46,7 @@ enum ApplicationStatus: string
     /**
      * The legal transitions that lead from this status to a decision: the
      * decision itself, or a stop at review first. Empty when there is no way,
-     * as for an application waiting on the student.
+     * as for a withdrawn application.
      *
      * @return list<self>
      */

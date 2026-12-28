@@ -21,6 +21,7 @@ declare module '@inertiajs/core' {
         };
         flashDataType: {
             submitted?: { reference_number: string | null };
+            decision?: { status: string; changed: number; unchanged: number };
         };
     }
 }

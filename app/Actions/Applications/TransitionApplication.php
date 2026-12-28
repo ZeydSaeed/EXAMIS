@@ -25,7 +25,10 @@ class TransitionApplication
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function handle(Application $application, ApplicationStatus $target, User $actor, ?string $reason = null): Application
+    /**
+     * @param  bool  $reasonRequired  false only for the applications list, which sets a status without asking for a reason
+     */
+    public function handle(Application $application, ApplicationStatus $target, User $actor, ?string $reason = null, bool $reasonRequired = true): Application
     {
         if ($target === ApplicationStatus::Submitted || $target === ApplicationStatus::Resubmitted) {
             throw DomainRuleViolation::invalidTransition();
@@ -33,7 +36,7 @@ class TransitionApplication
 
         $reason = filled($reason) ? trim((string) $reason) : null;
 
-        return DB::transaction(function () use ($application, $target, $actor, $reason): Application {
+        return DB::transaction(function () use ($application, $target, $actor, $reason, $reasonRequired): Application {
             $locked = Application::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             $from = $locked->status;
 
@@ -47,7 +50,7 @@ class TransitionApplication
 
             $this->authorize($locked, $from, $target, $actor);
 
-            if ($from->requiresReasonFor($target) && $reason === null) {
+            if ($reasonRequired && $from->requiresReasonFor($target) && $reason === null) {
                 throw DomainRuleViolation::reasonRequired();
             }
 

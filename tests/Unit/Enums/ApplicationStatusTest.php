@@ -17,7 +17,7 @@ test('the transition table matches ADR-0004', function () {
         'draft' => ['submitted', 'withdrawn'],
         'submitted' => ['under_review', 'withdrawn'],
         'under_review' => ['requires_correction', 'accepted', 'rejected'],
-        'requires_correction' => ['resubmitted', 'withdrawn'],
+        'requires_correction' => ['resubmitted', 'withdrawn', 'under_review'],
         'resubmitted' => ['under_review'],
         'accepted' => ['under_review', 'fees_paid'],
         'rejected' => ['under_review'],
@@ -39,6 +39,7 @@ test('reasons are required for correction, rejection and reopening only', functi
     'reopen rejected' => [S::Rejected, S::UnderReview, true],
     'accept' => [S::UnderReview, S::Accepted, false],
     'start review' => [S::Submitted, S::UnderReview, false],
+    'take back from correction' => [S::RequiresCorrection, S::UnderReview, false],
     'withdraw' => [S::Submitted, S::Withdrawn, false],
 ]);
 
@@ -49,6 +50,7 @@ test('transitions map to the permission that authorizes them', function (S $from
     'withdraw is the owner\'s' => [S::RequiresCorrection, S::Withdrawn, null],
     'start review' => [S::Submitted, S::UnderReview, Permission::ApplicationsReview],
     'request correction' => [S::UnderReview, S::RequiresCorrection, Permission::ApplicationsReview],
+    'take back from correction' => [S::RequiresCorrection, S::UnderReview, Permission::ApplicationsReview],
     'accept' => [S::UnderReview, S::Accepted, Permission::ApplicationsDecide],
     'reject' => [S::UnderReview, S::Rejected, Permission::ApplicationsDecide],
     'reopen' => [S::Accepted, S::UnderReview, Permission::ApplicationsReopen],
