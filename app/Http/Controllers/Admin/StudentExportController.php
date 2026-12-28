@@ -47,7 +47,8 @@ class StudentExportController extends Controller
 
     /**
      * The statuses staff filter this list by, in the order the filter offers
-     * them: the outcomes they export for, final acceptance first.
+     * them: the outcomes they export for, final acceptance first, then the
+     * applications still under review (sent, or opened by a reviewer).
      *
      * @var list<ApplicationStatus>
      */
@@ -56,6 +57,7 @@ class StudentExportController extends Controller
         ApplicationStatus::Accepted,
         ApplicationStatus::Rejected,
         ApplicationStatus::RequiresCorrection,
+        ApplicationStatus::UnderReview,
     ];
 
     /**
@@ -205,7 +207,7 @@ class StudentExportController extends Controller
     {
         return Application::query()
             ->visibleToStaff($request->user())
-            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->whereIn('status', ApplicationStatus::from($status)->shownFrom()))
             ->when($filters['category'] ?? null, fn (Builder $query, string $category) => $query->where('category_code', $category))
             ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->where(
                 'submitted_at', '>=', CarbonImmutable::parse($from, self::LOCAL_TIMEZONE)->utc(),
