@@ -157,17 +157,20 @@ it('sets every status without asking for a reason', function (ApplicationStatus 
     [ApplicationStatus::Accepted, 'rejected'],
     [ApplicationStatus::Accepted, 'under_review'],
     [ApplicationStatus::Accepted, 'fees_paid'],
+    [ApplicationStatus::RequiresCorrection, 'under_review'],
+    [ApplicationStatus::RequiresCorrection, 'accepted'],
+    [ApplicationStatus::RequiresCorrection, 'rejected'],
 ]);
 
-it('leaves applications waiting on the student or withdrawn alone', function (ApplicationStatus $status) {
-    $application = listedApplication($status);
+it('leaves a withdrawn application alone', function () {
+    $application = listedApplication(ApplicationStatus::Withdrawn);
 
     $this->actingAs(staffWith(Role::Administrator));
 
     decide($application, 'accepted')->assertInertiaFlash('decision', ['status' => 'مقبول', 'changed' => 0, 'unchanged' => 1]);
 
-    expect($application->fresh()->status)->toBe($status);
-})->with([ApplicationStatus::RequiresCorrection, ApplicationStatus::Withdrawn]);
+    expect($application->fresh()->status)->toBe(ApplicationStatus::Withdrawn);
+});
 
 it('refuses a decision without the permission, and any other target', function () {
     $application = listedApplication();
